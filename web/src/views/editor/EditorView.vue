@@ -399,67 +399,69 @@ function downloadPreview() {
           </div>
         </div>
 
-        <!-- 文字颜色 -->
+        <!-- 字体样式:每个元素一行,左边字号,右边颜色 -->
         <div class="panel control-section">
-          <h3 class="panel-title">🎨 字体颜色</h3>
-          <div class="form-grid-2 mb-2">
-            <div class="field">
-              <label class="field-label" for="titleColor">标题颜色</label>
-              <div class="row">
-                <input
-                  id="titleColor"
-                  v-model="titleColor"
-                  type="color"
-                  class="color-input"
-                  :title="`标题颜色 ${titleColor}`"
-                />
-                <input
-                  :value="titleColor"
-                  class="input"
-                  maxlength="7"
-                  spellcheck="false"
-                  @input="onTitleColorInput"
-                />
-              </div>
-            </div>
-            <div class="field">
-              <label class="field-label" for="textColor">正文颜色</label>
-              <div class="row">
-                <input
-                  id="textColor"
-                  v-model="textColor"
-                  type="color"
-                  class="color-input"
-                  :title="`正文颜色 ${textColor}`"
-                />
-                <input
-                  :value="textColor"
-                  class="input"
-                  maxlength="7"
-                  spellcheck="false"
-                  @input="onTextColorInput"
-                />
-              </div>
-            </div>
-          </div>
-          <div class="row-between">
-            <span class="small muted">默认取所选模板的配色</span>
-            <button class="btn btn-ghost btn-sm" type="button" @click="resetColors">恢复模板颜色</button>
-          </div>
-        </div>
+          <h3 class="panel-title">🔤 字体样式</h3>
 
-        <!-- 排版 -->
-        <div class="panel control-section">
-          <h3 class="panel-title">🔤 字体大小</h3>
-          <div class="row mb-2">
-            <span class="field-label" style="width: 92px">电影标题</span>
-            <input v-model.number="fields.titleFontSize" type="range" min="20" max="60" class="range" />
-            <span class="small muted" style="width: 52px; text-align: right">{{ fields.titleFontSize }}px</span>
+          <div class="style-row">
+            <span class="field-label style-row-label">电影标题</span>
+            <input
+              v-model.number="fields.titleFontSize"
+              type="range"
+              min="20"
+              max="60"
+              class="range"
+              :title="`标题字号 ${fields.titleFontSize}px`"
+            />
+            <span class="small muted style-row-num">{{ fields.titleFontSize }}px</span>
+            <input
+              id="titleColor"
+              v-model="titleColor"
+              type="color"
+              class="color-input"
+              :title="`标题颜色 ${titleColor}`"
+            />
+            <input
+              :value="titleColor"
+              class="input style-row-hex"
+              maxlength="7"
+              spellcheck="false"
+              aria-label="标题颜色"
+              @input="onTitleColorInput"
+            />
           </div>
-          <div class="row">
-            <span class="field-label" style="width: 92px">正文字体</span>
-            <input v-model.number="fields.textFontSize" type="range" min="12" max="40" class="range" />
-            <span class="small muted" style="width: 52px; text-align: right">{{ fields.textFontSize }}px</span>
+
+          <div class="style-row">
+            <span class="field-label style-row-label">正文字体</span>
+            <input
+              v-model.number="fields.textFontSize"
+              type="range"
+              min="12"
+              max="40"
+              class="range"
+              :title="`正文字号 ${fields.textFontSize}px`"
+            />
+            <span class="small muted style-row-num">{{ fields.textFontSize }}px</span>
+            <input
+              id="textColor"
+              v-model="textColor"
+              type="color"
+              class="color-input"
+              :title="`正文颜色 ${textColor}`"
+            />
+            <input
+              :value="textColor"
+              class="input style-row-hex"
+              maxlength="7"
+              spellcheck="false"
+              aria-label="正文颜色"
+              @input="onTextColorInput"
+            />
+          </div>
+
+          <div class="row-between mt-2">
+            <span class="small muted">颜色默认取所选模板配色</span>
+            <button class="btn btn-ghost btn-sm" type="button" @click="resetColors">恢复模板颜色</button>
           </div>
         </div>
       </aside>
@@ -484,3 +486,40 @@ function downloadPreview() {
     </Modal>
   </div>
 </template>
+
+<style scoped>
+/* 字体样式区块:一行装下「名称 + 字号滑杆 + 数值 + 颜色」,窄屏自动换行 */
+.style-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.style-row + .style-row {
+  margin-top: 14px;
+}
+
+.style-row-label {
+  width: 62px;
+}
+
+.style-row-num {
+  width: 44px;
+  text-align: right;
+}
+
+.style-row-hex {
+  flex: 0 0 88px;
+  width: 88px;
+  padding: 9px 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .style-row-label {
+    width: 100%;
+  }
+}
+</style>
