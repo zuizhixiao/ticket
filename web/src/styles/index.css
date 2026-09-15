@@ -806,10 +806,10 @@ img {
 /* 预览高度尽量接近可视区上限;预览列宽度随可用高度按 1:2 推导,不再固定过宽 */
 .editor-main {
   display: grid;
-  grid-template-columns: min(540px, calc((100vh - 240px) / 2 + 46px)) minmax(0, 1fr);
+  grid-template-columns: clamp(340px, calc((100vh - 240px) / 2 + 46px), 640px) minmax(0, 1fr);
   gap: 26px;
   padding: 26px 24px 60px;
-  max-width: 1240px;
+  max-width: 1380px;
   margin: 0 auto;
   align-items: start;
 }
@@ -846,6 +846,13 @@ img {
 @media (max-width: 1180px) {
   .editor-main {
     grid-template-columns: 1fr;
+  }
+}
+
+/* 中窄屏(≤1450)收敛内容上限,避免贴到屏幕边缘;更宽的屏则用 1380px 上限 */
+@media (max-width: 1450px) {
+  .editor-main {
+    max-width: 1300px;
   }
 }
 
