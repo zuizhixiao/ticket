@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppHeader from '@/components/layout/AppHeader.vue'
@@ -34,8 +34,17 @@ interface LoadedTpl {
 }
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
+const floatCanvasRef = ref<HTMLCanvasElement | null>(null)
 const posterInput = ref<HTMLInputElement | null>(null)
 const fileInputEl = ref<HTMLInputElement | null>(null)
+
+// 移动端悬浮预览:主预览滚出视口后在左上角显示缩小版
+const canFloat = ref(false)
+const mainVisible = ref(true)
+const showFloat = computed(() => canFloat.value && !mainVisible.value)
+// 悬浮预览画布尺寸(2:1,与 700×1400 票根同比)
+const FLOAT_CANVAS_W = 176
+const FLOAT_CANVAS_H = 352
 
 const templates = ref<LoadedTpl[]>([])
 const loadingTemplates = ref(true)
@@ -69,15 +78,20 @@ function render() {
     titleColor: titleColor.value,
     textColor: textColor.value
   }
-  drawTicket({
-    ctx,
+  const params = {
     width: CANVAS_W,
     height: CANVAS_H,
     templateImg: current.value?.img ?? null,
     style,
     poster: poster.value,
     fields
-  })
+  }
+  drawTicket({ ctx, ...params })
+
+  // 悬浮预览:直接缩绘主画布。drawTicket 内部是 700×1400 绝对坐标,
+  // 换个尺寸重绘会被裁切,缩绘才能保证与主预览完全一致。
+  const fctx = floatCanvasRef.value?.getContext('2d')
+  if (fctx) fctx.drawImage(canvasRef.value!, 0, 0, FLOAT_CANVAS_W, FLOAT_CANVAS_H)
 }
 
 function scheduleRender() {
@@ -87,6 +101,8 @@ function scheduleRender() {
 
 watch(fields, scheduleRender, { deep: true })
 watch([titleColor, textColor], scheduleRender)
+// 悬浮画布由 v-if 挂载/卸载:出现时补一次渲染,避免空白缩略图
+watch(floatCanvasRef, () => render())
 
 /** 重置样式:颜色回到所选模板配色,字号回到默认字号。 */
 function resetStyle() {
@@ -96,14 +112,54 @@ function resetStyle() {
   fields.textFontSize = DEFAULT_FIELDS.textFontSize
 }
 
+// ---------- 浮动预览 ----------
+let mainObserver: IntersectionObserver | null = null
+let narrowQuery: MediaQueryList | null = null
+
+function syncCanFloat(e: MediaQueryList | MediaQueryListEvent) {
+  // 与 CSS 中「预览不再 sticky」的区间一致(>1180px 时预览常驻,无需浮动)
+  canFloat.value = e.matches
+}
+
+function setupFloatingPreview() {
+  const canvas = canvasRef.value
+  if (!canvas) return
+
+  narrowQuery = window.matchMedia('(max-width: 1180px)')
+  syncCanFloat(narrowQuery)
+  narrowQuery.addEventListener('change', syncCanFloat)
+
+  mainObserver = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[entries.length - 1]
+      if (entry) mainVisible.value = entry.isIntersecting
+    },
+    { threshold: 0 }
+  )
+  mainObserver.observe(canvas)
+}
+
+/** 点悬浮预览:滚回主预览 */
+function scrollToMainPreview() {
+  canvasRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
+/** 触屏上防止长按缩略图弹出系统保存菜单 */
+function onFloatContextMenu(e: Event) {
+  e.preventDefault()
+}
+
 onMounted(async () => {
   ctx = canvasRef.value?.getContext('2d') ?? null
   render()
+  setupFloatingPreview()
   await loadTemplates()
 })
 
 onBeforeUnmount(() => {
   if (renderTimer) window.clearTimeout(renderTimer)
+  mainObserver?.disconnect()
+  narrowQuery?.removeEventListener('change', syncCanFloat)
 })
 
 // ---------- 模板 ----------
@@ -454,6 +510,21 @@ function downloadPreview() {
         💡 在微信中,请长按上方图片选择「保存到手机」
       </p>
     </Modal>
+
+    <!-- 移动端:主预览滚出视口后,左上角悬浮缩略图(点击滚回) -->
+    <div
+      v-if="showFloat"
+      class="float-preview"
+      title="点击回到预览"
+      role="button"
+      tabindex="0"
+      aria-label="回到票根预览"
+      @click="scrollToMainPreview"
+      @keydown.enter="scrollToMainPreview"
+      @contextmenu="onFloatContextMenu"
+    >
+      <canvas ref="floatCanvasRef" :width="FLOAT_CANVAS_W" :height="FLOAT_CANVAS_H"></canvas>
+    </div>
   </div>
 </template>
 
@@ -477,6 +548,54 @@ function downloadPreview() {
 .style-row-num {
   width: 44px;
   text-align: right;
+}
+
+/* 移动端悬浮预览:左上角缩略图,点击滚回主预览 */
+.float-preview {
+  position: fixed;
+  left: 12px;
+  /* 顶栏 64px 且 sticky(z-index 40),缩略图贴其下方并让出层级 */
+  top: 76px;
+  z-index: 30;
+  box-sizing: border-box;
+  width: var(--float-w, 88px);
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: rgba(11, 10, 15, 0.72);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  animation: float-in 0.18s ease-out;
+}
+
+.float-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+  background: #000;
+}
+
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+
+@media (max-width: 760px) {
+  .float-preview {
+    --float-w: 72px;
+    left: 10px;
+    top: 72px;
+  }
+}
+
+@media (max-width: 380px) {
+  .float-preview {
+    --float-w: 62px;
+    left: 8px;
+  }
 }
 
 @media (max-width: 480px) {
