@@ -42,9 +42,9 @@ const fileInputEl = ref<HTMLInputElement | null>(null)
 const canFloat = ref(false)
 const mainVisible = ref(true)
 const showFloat = computed(() => canFloat.value && !mainVisible.value)
-// 悬浮预览画布尺寸(2:1,与 700×1400 票根同比)
-const FLOAT_CANVAS_W = 176
-const FLOAT_CANVAS_H = 352
+// 悬浮预览画布尺寸(2:1,与 700×1400 票根同比)。略高于显示宽度以保证清晰度
+const FLOAT_CANVAS_W = 220
+const FLOAT_CANVAS_H = 440
 
 const templates = ref<LoadedTpl[]>([])
 const loadingTemplates = ref(true)
@@ -558,9 +558,9 @@ function downloadPreview() {
   top: 76px;
   z-index: 30;
   box-sizing: border-box;
-  width: var(--float-w, 88px);
-  padding: 3px;
-  border-radius: 10px;
+  width: var(--float-w, 120px);
+  padding: 4px;
+  border-radius: 12px;
   border: 1px solid rgba(212, 175, 55, 0.45);
   background: rgba(11, 10, 15, 0.72);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
@@ -571,6 +571,8 @@ function downloadPreview() {
 .float-preview canvas {
   display: block;
   width: 100%;
+  /* 锁定 1:2 票根比例,避免卡片 padding 把比例带偏 */
+  aspect-ratio: 1 / 2;
   height: auto;
   border-radius: 7px;
   background: #000;
@@ -585,7 +587,7 @@ function downloadPreview() {
 
 @media (max-width: 760px) {
   .float-preview {
-    --float-w: 72px;
+    --float-w: 108px;
     left: 10px;
     top: 72px;
   }
@@ -593,7 +595,7 @@ function downloadPreview() {
 
 @media (max-width: 380px) {
   .float-preview {
-    --float-w: 62px;
+    --float-w: 92px;
     left: 8px;
   }
 }
