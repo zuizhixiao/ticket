@@ -88,22 +88,6 @@ function scheduleRender() {
 watch(fields, scheduleRender, { deep: true })
 watch([titleColor, textColor], scheduleRender)
 
-/** 颜色输入框实时清洗:合法则采用,非法(半截输入)保留原值,不改画布。 */
-function onColorInput(key: 'title' | 'text', value: string) {
-  const v = value.trim()
-  if (!/^#[0-9a-fA-F]{3}$/.test(v) && !/^#[0-9a-fA-F]{6}$/.test(v)) return
-  if (key === 'title') titleColor.value = normalizeHexColor(v, fallbackTitleColor.value)
-  else textColor.value = normalizeHexColor(v, fallbackTextColor.value)
-}
-
-function onTitleColorInput(e: Event) {
-  onColorInput('title', (e.target as HTMLInputElement).value)
-}
-
-function onTextColorInput(e: Event) {
-  onColorInput('text', (e.target as HTMLInputElement).value)
-}
-
 function resetColors() {
   titleColor.value = fallbackTitleColor.value
   textColor.value = fallbackTextColor.value
@@ -421,14 +405,6 @@ function downloadPreview() {
               class="color-input"
               :title="`标题颜色 ${titleColor}`"
             />
-            <input
-              :value="titleColor"
-              class="input style-row-hex"
-              maxlength="7"
-              spellcheck="false"
-              aria-label="标题颜色"
-              @input="onTitleColorInput"
-            />
           </div>
 
           <div class="style-row">
@@ -448,14 +424,6 @@ function downloadPreview() {
               type="color"
               class="color-input"
               :title="`正文颜色 ${textColor}`"
-            />
-            <input
-              :value="textColor"
-              class="input style-row-hex"
-              maxlength="7"
-              spellcheck="false"
-              aria-label="正文颜色"
-              @input="onTextColorInput"
             />
           </div>
 
@@ -507,14 +475,6 @@ function downloadPreview() {
 .style-row-num {
   width: 44px;
   text-align: right;
-}
-
-.style-row-hex {
-  flex: 0 0 88px;
-  width: 88px;
-  padding: 9px 8px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 480px) {
