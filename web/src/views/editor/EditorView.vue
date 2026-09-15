@@ -88,9 +88,12 @@ function scheduleRender() {
 watch(fields, scheduleRender, { deep: true })
 watch([titleColor, textColor], scheduleRender)
 
-function resetColors() {
+/** 重置样式:颜色回到所选模板配色,字号回到默认字号。 */
+function resetStyle() {
   titleColor.value = fallbackTitleColor.value
   textColor.value = fallbackTextColor.value
+  fields.titleFontSize = DEFAULT_FIELDS.titleFontSize
+  fields.textFontSize = DEFAULT_FIELDS.textFontSize
 }
 
 onMounted(async () => {
@@ -130,11 +133,10 @@ async function loadTemplates() {
 
 function selectTpl(t: LoadedTpl) {
   current.value = t
-  // 切换模板时颜色回到该模板的默认配置(用户覆盖不跨模板保留)
+  // 切换模板时样式回到默认(用户覆盖不跨模板保留)
   fallbackTitleColor.value = normalizeHexColor(t.item.titleColor, DEFAULT_TITLE_COLOR)
   fallbackTextColor.value = normalizeHexColor(t.item.textColor, DEFAULT_TEXT_COLOR)
-  titleColor.value = fallbackTitleColor.value
-  textColor.value = fallbackTextColor.value
+  resetStyle()
   render()
 }
 
@@ -230,7 +232,7 @@ async function generate() {
 function resetEditor() {
   Object.assign(fields, { ...DEFAULT_FIELDS })
   poster.value = null
-  resetColors()
+  resetStyle()
   render()
 }
 
@@ -428,8 +430,8 @@ function downloadPreview() {
           </div>
 
           <div class="row-between mt-2">
-            <span class="small muted">颜色默认取所选模板配色</span>
-            <button class="btn btn-ghost btn-sm" type="button" @click="resetColors">恢复模板颜色</button>
+            <span class="small muted">默认取所选模板配色与字号</span>
+            <button class="btn btn-ghost btn-sm" type="button" @click="resetStyle">重置默认样式</button>
           </div>
         </div>
       </aside>
