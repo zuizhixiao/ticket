@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppHeader from '@/components/layout/AppHeader.vue'
@@ -41,6 +41,7 @@ const fileInputEl = ref<HTMLInputElement | null>(null)
 // 移动端悬浮预览:主预览滚出视口后在左上角显示缩小版
 const canFloat = ref(false)
 const mainVisible = ref(true)
+const floatCollapsed = ref(false)
 const showFloat = computed(() => canFloat.value && !mainVisible.value)
 // 悬浮预览画布尺寸(2:1,与 700×1400 票根同比)。略高于显示宽度以保证清晰度
 const FLOAT_CANVAS_W = 360
@@ -132,7 +133,10 @@ function setupFloatingPreview() {
   mainObserver = new IntersectionObserver(
     (entries) => {
       const entry = entries[entries.length - 1]
-      if (entry) mainVisible.value = entry.isIntersecting
+      if (!entry) return
+      mainVisible.value = entry.isIntersecting
+      // 主预览回到视口后复位收起状态,下次滚出仍是展开的缩略图
+      if (entry.isIntersecting) floatCollapsed.value = false
     },
     { threshold: 0 }
   )
@@ -144,9 +148,45 @@ function scrollToMainPreview() {
   canvasRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
+/** 展开/收起缩略图(收起后只留一个小按钮,不挡表单) */
+async function toggleFloatCollapse() {
+  floatCollapsed.value = !floatCollapsed.value
+  if (!floatCollapsed.value) {
+    // 画布由 v-else 重新挂载,等 DOM 就绪后补一次缩略图
+    await nextTick()
+    render()
+  }
+}
+
 /** 触屏上防止长按缩略图弹出系统保存菜单 */
 function onFloatContextMenu(e: Event) {
   e.preventDefault()
+}
+
+// 触摸滚动会先触发 pointerdown;若随后发生位移(滚动)则不当作点击
+let floatPress: { x: number; y: number } | null = null
+
+function onFloatPointerDown(e: PointerEvent) {
+  if (e.pointerType === 'mouse') return
+  floatPress = { x: e.clientX, y: e.clientY }
+}
+
+function onFloatPointerMove(e: PointerEvent) {
+  if (!floatPress) return
+  if (Math.abs(e.clientX - floatPress.x) > 8 || Math.abs(e.clientY - floatPress.y) > 8) floatPress = null
+}
+
+function onFloatClick() {
+  // 触摸设备走 pointerup 判定,避免滚动误触
+  if (window.matchMedia('(hover: none)').matches) return
+  scrollToMainPreview()
+}
+
+function onFloatPointerUp(e: PointerEvent) {
+  if (!floatPress) return
+  const moved = Math.abs(e.clientX - floatPress.x) > 8 || Math.abs(e.clientY - floatPress.y) > 8
+  floatPress = null
+  if (!moved) scrollToMainPreview()
 }
 
 onMounted(async () => {
@@ -511,19 +551,28 @@ function downloadPreview() {
       </p>
     </Modal>
 
-    <!-- 移动端:主预览滚出视口后,左上角悬浮缩略图(点击滚回) -->
+    <!-- 移动端:主预览滚出视口后,左上角悬浮缩略图(点击滚回,可收起) -->
     <div
       v-if="showFloat"
       class="float-preview"
+      :class="{ collapsed: floatCollapsed }"
       title="点击回到预览"
       role="button"
       tabindex="0"
       aria-label="回到票根预览"
-      @click="scrollToMainPreview"
+      @click="onFloatClick"
       @keydown.enter="scrollToMainPreview"
       @contextmenu="onFloatContextMenu"
+      @pointerdown="onFloatPointerDown"
+      @pointermove="onFloatPointerMove"
+      @pointerup="onFloatPointerUp"
+      @pointercancel="floatPress = null"
     >
-      <canvas ref="floatCanvasRef" :width="FLOAT_CANVAS_W" :height="FLOAT_CANVAS_H"></canvas>
+      <canvas v-if="!floatCollapsed" ref="floatCanvasRef" :width="FLOAT_CANVAS_W" :height="FLOAT_CANVAS_H"></canvas>
+      <span v-else class="float-mini">🎬 预览</span>
+      <button class="float-toggle" type="button" :aria-expanded="!floatCollapsed" @click.stop="toggleFloatCollapse">
+        {{ floatCollapsed ? '▸' : '▾' }}
+      </button>
     </div>
   </div>
 </template>
@@ -576,6 +625,53 @@ function downloadPreview() {
   height: auto;
   border-radius: 7px;
   background: #000;
+}
+
+/* 收起态:只剩一个小药丸,不再遮挡表单 */
+.float-preview.collapsed {
+  width: auto;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.float-mini {
+  display: block;
+  padding: 8px 30px 8px 12px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--gold-2);
+  white-space: nowrap;
+}
+
+/* 展开/收起开关 */
+.float-toggle {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  background: rgba(11, 10, 15, 0.82);
+  color: var(--gold-2);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.float-toggle:hover {
+  background: rgba(212, 175, 55, 0.22);
+  color: #fff;
+}
+
+.float-preview.collapsed .float-toggle {
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
 }
 
 @keyframes float-in {
