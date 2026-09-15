@@ -15,6 +15,16 @@ export interface TicketTemplateStyle {
 export const DEFAULT_TITLE_COLOR = '#ffffff'
 export const DEFAULT_TEXT_COLOR = '#f9d9c2'
 
+/**
+ * 颜色清洗:合法的 #RGB / #RRGGBB 原样返回(统一小写),否则回退默认色。
+ * 用户可在输入框手打颜色,脏值直接交给 canvas 会静默不上色,这里兜住。
+ */
+export function normalizeHexColor(value: string | null | undefined, fallback: string): string {
+  const v = (value || '').trim()
+  if (/^#[0-9a-fA-F]{6}$/.test(v) || /^#[0-9a-fA-F]{3}$/.test(v)) return v.toLowerCase()
+  return fallback
+}
+
 const BODY_FONT = '"Microsoft YaHei","PingFang SC",sans-serif'
 
 function roundRectPath(
@@ -116,8 +126,8 @@ function drawTicketInfo(
   const exclusiveName = fields.exclusiveName.trim() || '特殊ID'
   const timeText = startTime
 
-  const textColor = style.textColor || DEFAULT_TEXT_COLOR
-  const titleColor = style.titleColor || DEFAULT_TITLE_COLOR
+  const textColor = normalizeHexColor(style.textColor, DEFAULT_TEXT_COLOR)
+  const titleColor = normalizeHexColor(style.titleColor, DEFAULT_TITLE_COLOR)
 
   const titleFontSize = fields.titleFontSize || 48
   const textFontSize = fields.textFontSize || 26

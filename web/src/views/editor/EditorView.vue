@@ -15,6 +15,7 @@ import {
   DEFAULT_TEXT_COLOR,
   DEFAULT_TITLE_COLOR,
   drawTicket,
+  normalizeHexColor,
   templateStyleNameFromUrl
 } from '@/lib/ticket/drawing'
 import type { TicketTemplateStyle } from '@/lib/ticket/drawing'
@@ -45,6 +46,12 @@ const dragging = ref(false)
 const fields = reactive<TicketFields>({ ...DEFAULT_FIELDS })
 const saving = ref(false)
 
+// 文字颜色:默认取当前模板的配置,用户可自行覆盖
+const titleColor = ref(DEFAULT_TITLE_COLOR)
+const textColor = ref(DEFAULT_TEXT_COLOR)
+const fallbackTitleColor = ref(DEFAULT_TITLE_COLOR)
+const fallbackTextColor = ref(DEFAULT_TEXT_COLOR)
+
 const previewUrl = ref('')
 const previewName = ref('')
 const wechat = isWeChatBrowser()
@@ -57,13 +64,11 @@ let renderTimer: number | undefined
 
 function render() {
   if (!ctx) return
-  const style: TicketTemplateStyle = current.value
-    ? {
-        name: templateStyleNameFromUrl(current.value.item.url),
-        titleColor: current.value.item.titleColor,
-        textColor: current.value.item.textColor
-      }
-    : { name: null, titleColor: DEFAULT_TITLE_COLOR, textColor: DEFAULT_TEXT_COLOR }
+  const style: TicketTemplateStyle = {
+    name: current.value ? templateStyleNameFromUrl(current.value.item.url) : null,
+    titleColor: titleColor.value,
+    textColor: textColor.value
+  }
   drawTicket({
     ctx,
     width: CANVAS_W,
@@ -81,6 +86,28 @@ function scheduleRender() {
 }
 
 watch(fields, scheduleRender, { deep: true })
+watch([titleColor, textColor], scheduleRender)
+
+/** 颜色输入框实时清洗:合法则采用,非法(半截输入)保留原值,不改画布。 */
+function onColorInput(key: 'title' | 'text', value: string) {
+  const v = value.trim()
+  if (!/^#[0-9a-fA-F]{3}$/.test(v) && !/^#[0-9a-fA-F]{6}$/.test(v)) return
+  if (key === 'title') titleColor.value = normalizeHexColor(v, fallbackTitleColor.value)
+  else textColor.value = normalizeHexColor(v, fallbackTextColor.value)
+}
+
+function onTitleColorInput(e: Event) {
+  onColorInput('title', (e.target as HTMLInputElement).value)
+}
+
+function onTextColorInput(e: Event) {
+  onColorInput('text', (e.target as HTMLInputElement).value)
+}
+
+function resetColors() {
+  titleColor.value = fallbackTitleColor.value
+  textColor.value = fallbackTextColor.value
+}
 
 onMounted(async () => {
   ctx = canvasRef.value?.getContext('2d') ?? null
@@ -119,6 +146,11 @@ async function loadTemplates() {
 
 function selectTpl(t: LoadedTpl) {
   current.value = t
+  // 切换模板时颜色回到该模板的默认配置(用户覆盖不跨模板保留)
+  fallbackTitleColor.value = normalizeHexColor(t.item.titleColor, DEFAULT_TITLE_COLOR)
+  fallbackTextColor.value = normalizeHexColor(t.item.textColor, DEFAULT_TEXT_COLOR)
+  titleColor.value = fallbackTitleColor.value
+  textColor.value = fallbackTextColor.value
   render()
 }
 
@@ -214,6 +246,7 @@ async function generate() {
 function resetEditor() {
   Object.assign(fields, { ...DEFAULT_FIELDS })
   poster.value = null
+  resetColors()
   render()
 }
 
@@ -363,6 +396,55 @@ function downloadPreview() {
             <label class="field-label" for="exclusiveName">特殊 ID *</label>
             <input v-model="fields.exclusiveName" id="exclusiveName" class="input" placeholder="例如:LOVE0214" />
             <p class="small muted">将显示在票根底部 @你的专属ID</p>
+          </div>
+        </div>
+
+        <!-- 文字颜色 -->
+        <div class="panel control-section">
+          <h3 class="panel-title">🎨 字体颜色</h3>
+          <div class="form-grid-2 mb-2">
+            <div class="field">
+              <label class="field-label" for="titleColor">标题颜色</label>
+              <div class="row">
+                <input
+                  id="titleColor"
+                  v-model="titleColor"
+                  type="color"
+                  class="color-input"
+                  :title="`标题颜色 ${titleColor}`"
+                />
+                <input
+                  :value="titleColor"
+                  class="input"
+                  maxlength="7"
+                  spellcheck="false"
+                  @input="onTitleColorInput"
+                />
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="textColor">正文颜色</label>
+              <div class="row">
+                <input
+                  id="textColor"
+                  v-model="textColor"
+                  type="color"
+                  class="color-input"
+                  :title="`正文颜色 ${textColor}`"
+                />
+                <input
+                  :value="textColor"
+                  class="input"
+                  maxlength="7"
+                  spellcheck="false"
+                  @input="onTextColorInput"
+                />
+              </div>
+            </div>
+          </div>
+          <div class="row-between">
+            <span class="small muted">默认取所选模板的配色</span>
+            <button class="btn btn-ghost btn-sm" type="button" @click="resetColors">恢复模板颜色</button>
           </div>
         </div>
 

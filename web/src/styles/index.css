@@ -527,6 +527,40 @@ img {
   box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
 }
 
+/* 颜色选择器(编辑器字体颜色等):与暗色玻璃质感表单统一 */
+.color-input {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 38px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.color-input:hover,
+.color-input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16);
+  outline: none;
+}
+
+.color-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-input::-webkit-color-swatch {
+  border: none;
+  border-radius: 6px;
+}
+
+.color-input::-moz-color-swatch {
+  border: none;
+  border-radius: 6px;
+}
+
 /* ---------- 徽标 ---------- */
 .badge {
   display: inline-flex;
