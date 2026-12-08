@@ -1,0 +1,244 @@
+<view class="page editor-page">
+  <view class="hero">
+    <view class="brand">电影纪念票根</view>
+    <view class="subtitle">把一场电影，留在专属票根里</view>
+  </view>
+
+  <view class="preview-panel">
+    <view class="preview-stage">
+      <view class="canvas-viewport" style="width: {{canvasWidth}}px; height: {{canvasHeight}}px;">
+        <canvas
+          id="ticketCanvas"
+          canvas-id="ticketCanvas"
+          class="render-canvas"
+          style="width: {{canvasWidth}}px; height: {{canvasHeight}}px;"
+          disable-scroll="true"
+        />
+      </view>
+    </view>
+    <view class="preview-caption">
+      <text>{{loggedIn ? '生成后将同步到我的成品' : '游客可直接生成并保存到相册'}}</text>
+      <text class="gold">{{canvasWidth}} × {{canvasHeight}}</text>
+    </view>
+  </view>
+
+  <view class="row action-row">
+    <button class="btn btn-primary grow" bindtap="generate" disabled="{{generating}}">
+      {{generating ? '正在生成...' : '生成并保存'}}
+    </button>
+    <button class="btn" bindtap="resetEditor">重置</button>
+  </view>
+
+  <view class="panel">
+    <view class="section-title">
+      <text>选择背景模板</text>
+      <text class="hint">左右滑动</text>
+    </view>
+    <view wx:if="{{loadingTemplates}}" class="template-loading">模板加载中...</view>
+    <scroll-view wx:else scroll-x class="template-scroll" enhanced show-scrollbar="{{false}}">
+      <view class="template-row">
+        <view
+          wx:for="{{templates}}"
+          wx:key="id"
+          class="template-card {{currentTemplateId === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onTemplateTap"
+        >
+          <image src="{{item.url}}" class="template-image" mode="aspectFill" lazy-load="{{true}}" />
+          <text class="template-name">{{item.name || '纪念模板'}}</text>
+        </view>
+        <view wx:if="{{!templates.length}}" class="template-empty">
+          暂无模板，将使用简洁默认票面
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="panel">
+    <view class="section-title">
+      <text>电影海报</text>
+      <text class="hint">JPG / PNG</text>
+    </view>
+    <view wx:if="{{!posterPath}}" class="poster-picker" bindtap="choosePoster">
+      <view class="poster-plus">+</view>
+      <view>
+        <view class="poster-title">从相册选择海报</view>
+        <view class="poster-hint">请确保拥有图片使用权限</view>
+      </view>
+    </view>
+    <view wx:else class="poster-selected">
+      <image src="{{posterPath}}" class="poster-thumb" mode="aspectFill" />
+      <view class="grow">
+        <view class="poster-title">海报已就绪</view>
+        <view class="poster-hint">将按票面海报区域裁切</view>
+      </view>
+      <button class="btn btn-small btn-danger" bindtap="removePoster">移除</button>
+    </view>
+  </view>
+
+  <view class="panel">
+    <view class="section-title">编辑票根信息</view>
+    <view class="field">
+      <text class="field-label">电影标题 *</text>
+      <input
+        class="input"
+        value="{{fields.movieTitle}}"
+        data-field="movieTitle"
+        bindinput="onFieldInput"
+        placeholder="例如：流浪地球"
+      />
+    </view>
+    <view class="grid-2">
+      <view class="field">
+        <text class="field-label">语言</text>
+        <picker range="{{languages}}" bindchange="onLanguageChange">
+          <view class="picker-value">{{fields.language}}</view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="field-label">格式</text>
+        <picker range="{{formats}}" bindchange="onFormatChange">
+          <view class="picker-value">{{fields.format}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="field">
+      <text class="field-label">影院名称</text>
+      <input
+        class="input"
+        value="{{fields.cinemaName}}"
+        data-field="cinemaName"
+        bindinput="onFieldInput"
+        placeholder="例如：星光国际影城"
+      />
+    </view>
+    <view class="field">
+      <text class="field-label">影厅号及座位号 *</text>
+      <input
+        class="input"
+        value="{{fields.hallSeat}}"
+        data-field="hallSeat"
+        bindinput="onFieldInput"
+        placeholder="例如：3号厅 7排12座"
+      />
+    </view>
+    <view class="field">
+      <text class="field-label">放映时间 *</text>
+      <input
+        class="input"
+        value="{{fields.startTime}}"
+        data-field="startTime"
+        bindinput="onFieldInput"
+        placeholder="例如：2026-02-14 19:30"
+      />
+    </view>
+    <view class="field">
+      <text class="field-label">特殊 ID *</text>
+      <input
+        class="input"
+        value="{{fields.exclusiveName}}"
+        data-field="exclusiveName"
+        bindinput="onFieldInput"
+        placeholder="例如：LOVE0214"
+      />
+    </view>
+  </view>
+
+  <view class="panel">
+    <view class="section-title">
+      <text>字体样式</text>
+      <text class="hint">实时预览</text>
+    </view>
+    <view class="style-block">
+      <view class="row-between">
+        <text class="field-label">电影标题字号</text>
+        <text class="gold">{{fields.titleFontSize}}px</text>
+      </view>
+      <slider
+        min="20"
+        max="60"
+        value="{{fields.titleFontSize}}"
+        activeColor="#d4af37"
+        backgroundColor="rgba(255,255,255,0.12)"
+        block-color="#f2dd96"
+        block-size="20"
+        data-field="titleFontSize"
+        bindchange="onSizeChange"
+      />
+      <view class="swatches">
+        <view
+          wx:for="{{titleColors}}"
+          wx:key="*this"
+          class="swatch {{titleColor === item ? 'active' : ''}}"
+          style="background: {{item}};"
+          data-color="{{item}}"
+          bindtap="onTitleColor"
+        />
+      </view>
+    </view>
+    <view class="style-block">
+      <view class="row-between">
+        <text class="field-label">正文字号</text>
+        <text class="gold">{{fields.textFontSize}}px</text>
+      </view>
+      <slider
+        min="12"
+        max="40"
+        value="{{fields.textFontSize}}"
+        activeColor="#d4af37"
+        backgroundColor="rgba(255,255,255,0.12)"
+        block-color="#f2dd96"
+        block-size="20"
+        data-field="textFontSize"
+        bindchange="onSizeChange"
+      />
+      <view class="swatches">
+        <view
+          wx:for="{{textColors}}"
+          wx:key="*this"
+          class="swatch {{textColor === item ? 'active' : ''}}"
+          style="background: {{item}};"
+          data-color="{{item}}"
+          bindtap="onTextColor"
+        />
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showPreview}}" class="modal-mask" catchtap="closePreview">
+    <view class="modal" catchtap="noop">
+      <view class="section-title">票根已生成</view>
+      <image src="{{generatedPath}}" class="generated-image" mode="widthFix" />
+      <view class="row modal-actions">
+        <button class="btn" bindtap="closePreview">关闭</button>
+        <button class="btn btn-primary grow" bindtap="saveGenerated">保存到相册</button>
+      </view>
+    </view>
+  </view>
+
+  <view
+    wx:if="{{showFloatPreview}}"
+    class="float-preview"
+    bindtap="scrollToPreview"
+  >
+    <image
+      wx:if="{{floatPreviewPath}}"
+      src="{{floatPreviewPath}}"
+      class="float-image"
+      mode="aspectFill"
+    />
+    <view wx:else class="float-placeholder">票根预览</view>
+    <button
+      class="float-return"
+      title="回到预览"
+      aria-label="回到预览"
+      catchtap="scrollToPreview"
+    >↑</button>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item active">创作</view>
+    <view class="nav-item" bindtap="goProducts">我的成品</view>
+    <view class="nav-item" bindtap="goProfile">{{loggedIn ? '我的' : '登录'}}</view>
+  </view>
+</view>

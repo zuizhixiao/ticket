@@ -23,6 +23,7 @@ type Config struct {
 	Storage Storage `mapstructure:"storage"`
 	Mysql   Mysql   `mapstructure:"mysql"`
 	Wechat  Wechat  `mapstructure:"wechat"`
+	Douyin  Douyin  `mapstructure:"douyin"`
 	Jwt     Jwt     `mapstructure:"jwt"`
 	Captcha Captcha `mapstructure:"captcha"`
 	Admin   Admin   `mapstructure:"admin"`
@@ -56,6 +57,11 @@ type Wechat struct {
 	Token     string `mapstructure:"token"`
 }
 
+type Douyin struct {
+	AppID     string `mapstructure:"app_id"`
+	AppSecret string `mapstructure:"app_secret"`
+}
+
 type Jwt struct {
 	Secret        string `mapstructure:"secret"`
 	ExpireSeconds int    `mapstructure:"expire_seconds"`
@@ -85,8 +91,8 @@ func Load() error {
 
 func defaults() *Config {
 	return &Config{
-		Server: Server{Port: 8080, Mode: "debug"},
-		Jwt:    Jwt{Secret: "ticket", ExpireSeconds: 86400},
+		Server:  Server{Port: 8080, Mode: "debug"},
+		Jwt:     Jwt{Secret: "ticket", ExpireSeconds: 86400},
 		Captcha: Captcha{ExpireMinutes: 10},
 	}
 }
@@ -122,6 +128,9 @@ func mergeEnv(cfg *Config) {
 	setStr(&cfg.Wechat.AppID, "WECHAT_APP_ID")
 	setStr(&cfg.Wechat.AppSecret, "WECHAT_APP_SECRET")
 	setStr(&cfg.Wechat.Token, "WECHAT_TOKEN")
+
+	setStr(&cfg.Douyin.AppID, "DOUYIN_APP_ID")
+	setStr(&cfg.Douyin.AppSecret, "DOUYIN_APP_SECRET")
 
 	setStr(&cfg.Jwt.Secret, "JWT_SECRET")
 	setInt(&cfg.Jwt.ExpireSeconds, "JWT_EXPIRE_SECONDS")

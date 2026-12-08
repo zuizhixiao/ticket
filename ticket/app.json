@@ -1,0 +1,14 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/products/index",
+    "pages/profile/index"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#0b0a0f",
+    "navigationBarTitleText": "电影纪念票根",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#0b0a0f"
+  }
+}

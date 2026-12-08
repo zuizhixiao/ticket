@@ -18,6 +18,9 @@ wechat:
   app_id: ""
   app_secret: ""
   token: ""
+douyin:
+  app_id: ""             # 抖音小程序 AppID
+  app_secret: ""         # 抖音小程序 AppSecret,仅保存在服务端
 jwt:
   secret: "change-me"
   expire_seconds: 86400

@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS "ticket_user" (
   "password" varchar(100) NOT NULL,
   "avatar" varchar(500),
   "openid" varchar(64) DEFAULT '',
+  "douyinOpenid" varchar(64) DEFAULT '',
   "role" integer DEFAULT 0,
   "status" integer NOT NULL DEFAULT 1,
   "lastLoginTime" bigint,

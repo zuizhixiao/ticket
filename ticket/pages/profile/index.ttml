@@ -1,0 +1,86 @@
+<view class="page profile-page">
+  <view class="brand">我的</view>
+  <view class="subtitle">登录后长期保存你的电影纪念票根</view>
+
+  <view wx:if="{{user}}" class="panel user-panel">
+    <view class="avatar">
+      <image wx:if="{{user.avatar}}" src="{{user.avatar}}" class="avatar-image" mode="aspectFill" />
+      <text wx:else>{{user.nickname.slice(0, 1)}}</text>
+    </view>
+    <view class="grow">
+      <view class="user-name">{{user.nickname}}</view>
+      <view class="user-id">影迷编号 {{user.id}}</view>
+    </view>
+    <view class="login-status">已登录</view>
+  </view>
+
+  <view wx:else class="panel login-panel">
+    <view class="section-title">
+      <text>登录账号</text>
+      <text class="hint">用于同步我的成品</text>
+    </view>
+    <button class="btn btn-primary" bindtap="loginWithDouyin" disabled="{{loggingIn}}">
+      {{loggingIn ? '正在登录...' : '抖音一键登录'}}
+    </button>
+
+    <view class="divider">
+      <view class="divider-line" />
+      <text>或使用已有账号</text>
+      <view class="divider-line" />
+    </view>
+
+    <view class="field">
+      <text class="field-label">昵称</text>
+      <input
+        class="input"
+        value="{{nickname}}"
+        bindinput="onNicknameInput"
+        placeholder="输入昵称"
+      />
+    </view>
+    <view class="field">
+      <text class="field-label">密码</text>
+      <input
+        class="input"
+        value="{{password}}"
+        password
+        bindinput="onPasswordInput"
+        placeholder="输入密码"
+      />
+    </view>
+    <button class="btn account-btn" bindtap="accountLogin" disabled="{{loggingIn}}">
+      账号密码登录
+    </button>
+    <view class="privacy-note">
+      登录仅用于同步和展示你的成品。游客仍可使用编辑、生成和保存相册功能。
+    </view>
+  </view>
+
+  <view class="panel menu-panel">
+    <view class="menu-item" bindtap="goProducts">
+      <text>我的成品</text>
+      <text class="chevron">›</text>
+    </view>
+    <view class="menu-item" bindtap="goHome">
+      <text>继续创作</text>
+      <text class="chevron">›</text>
+    </view>
+    <view wx:if="{{user}}" class="menu-item danger" bindtap="logout">
+      <text>退出登录</text>
+      <text class="chevron">›</text>
+    </view>
+  </view>
+
+  <view class="panel notice-panel">
+    <view class="notice-title">内容规范</view>
+    <view class="notice-text">
+      本应用生成的是纪念票根，不代表影院官方电影票。请仅使用你有权使用的图片，并遵守平台内容规范。
+    </view>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item" bindtap="goHome">创作</view>
+    <view class="nav-item" bindtap="goProducts">我的成品</view>
+    <view class="nav-item active">{{user ? '我的' : '登录'}}</view>
+  </view>
+</view>

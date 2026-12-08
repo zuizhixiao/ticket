@@ -2,6 +2,7 @@
 package service
 
 import (
+	"context"
 	"crypto/md5"
 	"encoding/hex"
 	"errors"
@@ -15,6 +16,7 @@ import (
 
 	"ticket/internal/config"
 	"ticket/internal/model"
+	"ticket/internal/pkg/douyin"
 	"ticket/internal/pkg/jwt"
 	"ticket/internal/pkg/wechat"
 	"ticket/internal/repository"
@@ -29,6 +31,7 @@ var (
 	ErrNicknameLen     = errors.New("昵称需为 2-24 个字符")
 	ErrPasswordLen     = errors.New("密码需为 6-64 位")
 	ErrWechatService   = errors.New("微信服务暂不可用")
+	ErrDouyinService   = errors.New("抖音登录服务暂不可用")
 	ErrNotSubscribed   = errors.New("请先关注公众号后再试")
 	ErrAdminProtected  = errors.New("管理员账号不可冻结")
 	ErrSelfOperate     = errors.New("不能对自己执行该操作")
@@ -237,6 +240,52 @@ func WeChatLogin(db *gorm.DB, code string, wc *wechat.Client) (*model.User, stri
 			"nickname": nickname, "avatar": info.HeadImgURL, "lastLoginTime": now, "updateTime": now,
 		})
 	}
+	token, err := issueToken(u)
+	return u, token, isNew, err
+}
+
+// ---------- 抖音小程序登录 ----------
+
+// DouyinLogin 用 tt.login 的临时 code 换取 openid 并签发本地登录态。
+func DouyinLogin(db *gorm.DB, code string) (*model.User, string, bool, error) {
+	cfg := config.C.Douyin
+	session, err := douyin.ExchangeCode(context.Background(), cfg.AppID, cfg.AppSecret, code)
+	if err != nil {
+		return nil, "", false, ErrDouyinService
+	}
+
+	u, err := repository.GetUserByDouyinOpenid(db, session.OpenID)
+	isNew := false
+	if err != nil {
+		if !repository.IsNotFound(err) {
+			return nil, "", false, err
+		}
+		suffix := session.OpenID
+		if len(suffix) > 6 {
+			suffix = suffix[len(suffix)-6:]
+		}
+		nickname := "抖音影迷" + suffix
+		password, err := HashPassword(fmt.Sprintf("douyin:%s:%d", session.OpenID, time.Now().UnixNano()))
+		if err != nil {
+			return nil, "", false, err
+		}
+		u = &model.User{
+			Nickname:     nickname,
+			Password:     password,
+			DouyinOpenid: session.OpenID,
+			Role:         model.RoleUser,
+			Status:       model.StatusNormal,
+		}
+		if err := repository.CreateUser(db, u); err != nil {
+			return nil, "", false, err
+		}
+		isNew = true
+	} else if u.Status != model.StatusNormal {
+		return nil, "", false, ErrBanned
+	}
+
+	now := time.Now().Unix()
+	_ = repository.UpdateUserFields(db, u.Id, map[string]any{"lastLoginTime": now})
 	token, err := issueToken(u)
 	return u, token, isNew, err
 }

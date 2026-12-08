@@ -1,0 +1,256 @@
+.editor-page {
+  padding-top: 34rpx;
+}
+
+.hero {
+  padding: 8rpx 6rpx 12rpx;
+}
+
+.preview-panel {
+  margin-top: 24rpx;
+  overflow: hidden;
+  border: 1rpx solid rgba(214, 183, 110, 0.3);
+  border-radius: 22rpx;
+  background: #07070a;
+  box-shadow: 0 22rpx 64rpx rgba(0, 0, 0, 0.52);
+}
+
+.preview-stage {
+  display: flex;
+  min-height: 360rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(212, 175, 55, 0.15), transparent 46%),
+    #08080b;
+}
+
+.render-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.canvas-viewport {
+  flex: none;
+  overflow: hidden;
+  background: #08080b;
+}
+
+.preview-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 22rpx;
+  border-top: 1rpx solid rgba(214, 183, 110, 0.12);
+  color: #938c7e;
+  font-size: 22rpx;
+}
+
+.action-row {
+  margin-top: 20rpx;
+}
+
+.template-loading,
+.template-empty {
+  width: 210rpx;
+  padding: 56rpx 20rpx;
+  border: 1rpx dashed rgba(214, 183, 110, 0.24);
+  border-radius: 16rpx;
+  color: #8f8879;
+  font-size: 22rpx;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.template-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+
+.template-row {
+  display: flex;
+  gap: 16rpx;
+  padding-bottom: 8rpx;
+}
+
+.template-card {
+  width: 150rpx;
+  flex: none;
+  overflow: hidden;
+  border: 2rpx solid transparent;
+  border-radius: 16rpx;
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.template-card.active {
+  border-color: #d4af37;
+  box-shadow: 0 0 0 4rpx rgba(212, 175, 55, 0.12);
+}
+
+.template-image {
+  display: block;
+  width: 150rpx;
+  height: 236rpx;
+  background: #050507;
+}
+
+.template-name {
+  display: block;
+  overflow: hidden;
+  padding: 12rpx;
+  color: #a9a191;
+  font-size: 21rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poster-picker,
+.poster-selected {
+  display: flex;
+  min-height: 150rpx;
+  align-items: center;
+  padding: 22rpx;
+  border: 1rpx dashed rgba(214, 183, 110, 0.34);
+  border-radius: 16rpx;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.poster-selected {
+  border-style: solid;
+}
+
+.poster-plus {
+  display: flex;
+  width: 86rpx;
+  height: 86rpx;
+  align-items: center;
+  justify-content: center;
+  margin-right: 20rpx;
+  border-radius: 14rpx;
+  background: rgba(212, 175, 55, 0.12);
+  color: #f2dd96;
+  font-size: 44rpx;
+}
+
+.poster-thumb {
+  width: 90rpx;
+  height: 126rpx;
+  margin-right: 20rpx;
+  border-radius: 10rpx;
+  background: #000;
+}
+
+.poster-title {
+  color: #e9e2d4;
+  font-size: 26rpx;
+}
+
+.poster-hint {
+  margin-top: 8rpx;
+  color: #8f8879;
+  font-size: 21rpx;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+  margin-top: 18rpx;
+}
+
+.grid-2 .field + .field {
+  margin-top: 0;
+}
+
+.style-block + .style-block {
+  margin-top: 28rpx;
+  padding-top: 26rpx;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.07);
+}
+
+.swatches {
+  display: flex;
+  gap: 18rpx;
+  margin-top: 14rpx;
+}
+
+.swatch {
+  width: 44rpx;
+  height: 44rpx;
+  border: 3rpx solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+}
+
+.swatch.active {
+  border-color: #f2dd96;
+  box-shadow: 0 0 0 5rpx rgba(212, 175, 55, 0.16);
+}
+
+.generated-image {
+  display: block;
+  width: 100%;
+  border-radius: 12rpx;
+  background: #000;
+}
+
+.modal-actions {
+  margin-top: 22rpx;
+}
+
+.float-preview {
+  position: fixed;
+  top: 24rpx;
+  left: 24rpx;
+  z-index: 40;
+  width: 40vw;
+  max-width: 340rpx;
+  padding: 8rpx;
+  border: 1rpx solid rgba(214, 183, 110, 0.5);
+  border-radius: 18rpx;
+  background: rgba(11, 10, 15, 0.94);
+  box-shadow: 0 14rpx 42rpx rgba(0, 0, 0, 0.62);
+}
+
+.float-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 2;
+  border-radius: 12rpx;
+  background: #000;
+}
+
+.float-placeholder {
+  display: flex;
+  height: auto;
+  aspect-ratio: 1 / 2;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12rpx;
+  background: #f6f2e8;
+  color: #6f5a2a;
+  font-size: 20rpx;
+}
+
+.float-return {
+  position: absolute;
+  top: 14rpx;
+  right: 14rpx;
+  display: flex;
+  width: 52rpx;
+  height: 52rpx;
+  min-height: 52rpx;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1rpx solid rgba(242, 221, 150, 0.55);
+  background: rgba(11, 10, 15, 0.88);
+  color: #f2dd96;
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1;
+}

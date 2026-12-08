@@ -27,6 +27,7 @@ type User struct {
 	Password      string `gorm:"column:password;type:varchar(100);not null" json:"-"`
 	Avatar        string `gorm:"column:avatar;type:varchar(500)" json:"avatar"`
 	Openid        string `gorm:"column:openid;type:varchar(64);default:'';index" json:"openid"`
+	DouyinOpenid  string `gorm:"column:douyinOpenid;type:varchar(64);default:'';index" json:"-"`
 	Role          int    `gorm:"column:role;type:int(11);default:0" json:"role"`
 	Status        int    `gorm:"column:status;type:int(11);not null;default:1" json:"status"`
 	LastLoginTime *int64 `gorm:"column:lastLoginTime;type:bigint(20)" json:"lastLoginTime"`

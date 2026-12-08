@@ -1,0 +1,18 @@
+{
+    "setting": {
+        "urlCheck": false,
+        "es6": true,
+        "postcss": true,
+        "minified": true,
+        "newFeature": true,
+        "autoCompile": true,
+        "compileHotReLoad": true,
+        "nativeCompile": true,
+        "useCompilerPlugins": [
+            "typescript"
+        ]
+    },
+    "appid": "tta16fd7d23f1fe39d01",
+    "projectname": "ticket",
+    "douyinProjectType": "native"
+}

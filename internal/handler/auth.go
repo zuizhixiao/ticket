@@ -74,6 +74,23 @@ func Login(c *gin.Context) {
 	response.OK(c, gin.H{"token": token, "user": u.Profile()})
 }
 
+// DouyinLogin 使用抖音小程序 tt.login 的临时 code 登录。
+func DouyinLogin(c *gin.Context) {
+	var req struct {
+		Code string `json:"code"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamError(c, "参数格式错误")
+		return
+	}
+	u, token, isNew, err := service.DouyinLogin(config.DB, req.Code)
+	if err != nil {
+		replyServiceError(c, err)
+		return
+	}
+	response.OK(c, gin.H{"token": token, "user": u.Profile(), "isNew": isNew})
+}
+
 // ---------- 找回密码 ----------
 
 type resetPwdReq struct {
@@ -159,6 +176,7 @@ func replyServiceError(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrWrongCredential), errors.Is(err, service.ErrBanned):
 		response.BizError(c, err.Error())
 	case errors.Is(err, service.ErrWechatService), errors.Is(err, service.ErrNotSubscribed),
+		errors.Is(err, service.ErrDouyinService),
 		errors.Is(err, service.ErrImageType), errors.Is(err, service.ErrImageExt),
 		errors.Is(err, service.ErrImageTooLarge), errors.Is(err, service.ErrTemplateDenied),
 		errors.Is(err, service.ErrStorageUpload), errors.Is(err, service.ErrStorageDelete):

@@ -33,6 +33,12 @@ func GetUserByOpenid(db *gorm.DB, openid string) (*model.User, error) {
 	return &u, err
 }
 
+func GetUserByDouyinOpenid(db *gorm.DB, openid string) (*model.User, error) {
+	var u model.User
+	err := db.Where("douyinOpenid = ? AND douyinOpenid <> ''", openid).First(&u).Error
+	return &u, err
+}
+
 func UpdateUserFields(db *gorm.DB, id int, fields map[string]any) error {
 	if len(fields) == 0 {
 		return nil

@@ -1,0 +1,49 @@
+<view class="page products-page">
+  <view class="brand">我的成品</view>
+  <view class="subtitle">云端保存的每一张电影纪念票根</view>
+
+  <view wx:if="{{!loggedIn}}" class="empty panel">
+    <view>登录后即可查看、保存和删除云端成品</view>
+    <button class="btn btn-primary login-empty-btn" bindtap="goLogin">去登录</button>
+  </view>
+
+  <view wx:elif="{{loading}}" class="empty">正在读取成品...</view>
+
+  <view wx:elif="{{!products.length}}" class="empty panel">
+    <view>还没有云端成品</view>
+    <view class="subtitle">回到创作页生成第一张纪念票根</view>
+    <button class="btn btn-primary login-empty-btn" bindtap="goHome">开始创作</button>
+  </view>
+
+  <view wx:else class="product-grid">
+    <view wx:for="{{products}}" wx:key="id" class="product-card">
+      <image
+        src="{{item.thumbUrl || item.url}}"
+        class="product-image"
+        mode="aspectFill"
+        data-id="{{item.id}}"
+        bindtap="onPreview"
+      />
+      <view class="product-meta">
+        <text class="product-id">票根 #{{item.id}}</text>
+        <text class="product-action" data-id="{{item.id}}" bindtap="deleteProduct">删除</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{previewUrl}}" class="modal-mask" catchtap="closePreview">
+    <view class="modal" catchtap="noop">
+      <image src="{{previewUrl}}" class="product-preview" mode="widthFix" />
+      <view class="row modal-actions">
+        <button class="btn" bindtap="closePreview">关闭</button>
+        <button class="btn btn-primary grow" bindtap="savePreview">保存到相册</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-nav">
+    <view class="nav-item" bindtap="goHome">创作</view>
+    <view class="nav-item active">我的成品</view>
+    <view class="nav-item" bindtap="goProfile">{{loggedIn ? '我的' : '登录'}}</view>
+  </view>
+</view>
