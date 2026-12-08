@@ -2,6 +2,25 @@
   padding-top: 34rpx;
 }
 
+.guest-profile {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+}
+
+.guest-login-stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 30rpx 0 120rpx;
+}
+
+.guest-login-stage .login-panel {
+  width: 100%;
+  margin-top: 0;
+}
+
 .user-panel {
   display: flex;
   align-items: center;
@@ -51,25 +70,6 @@
 
 .login-panel {
   padding: 30rpx;
-}
-
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  margin: 30rpx 0 24rpx;
-  color: #777062;
-  font-size: 21rpx;
-}
-
-.divider-line {
-  height: 1rpx;
-  flex: 1;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.account-btn {
-  margin-top: 22rpx;
 }
 
 .privacy-note {

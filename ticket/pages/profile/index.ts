@@ -3,12 +3,15 @@ import { toast } from '../../utils/media'
 import { clearAuth, getToken, getUser, setAuth } from '../../utils/storage'
 import type { LoginResult, User } from '../../types'
 
+interface DouyinProfile {
+  nickname: string
+  avatar: string
+}
+
 Page({
   data: {
     token: '',
     user: null as User | null,
-    nickname: '',
-    password: '',
     loggingIn: false
   },
 
@@ -31,6 +34,15 @@ Page({
   loginWithDouyin() {
     if (this.data.loggingIn) return
     this.setData({ loggingIn: true })
+    void getUserProfile()
+      .then((profile) => this.loginWithDouyinCode(profile))
+      .catch((error) => {
+        this.setData({ loggingIn: false })
+        toast(error instanceof Error ? error.message : '获取抖音资料失败', 'error')
+      })
+  },
+
+  loginWithDouyinCode(profile: DouyinProfile) {
     tt.login({
       force: true,
       success: (result) => {
@@ -39,7 +51,7 @@ Page({
           toast('请先登录抖音账号', 'error')
           return
         }
-        void this.finishDouyinLogin(result.code)
+        void this.finishDouyinLogin(result.code, profile)
       },
       fail: () => {
         this.setData({ loggingIn: false })
@@ -48,37 +60,12 @@ Page({
     })
   },
 
-  async finishDouyinLogin(code: string) {
+  async finishDouyinLogin(code: string, profile: DouyinProfile) {
     try {
-      const result = await api.douyinLogin(code)
+      const result = await api.douyinLogin(code, profile.nickname, profile.avatar)
       this.applyLogin(result)
     } catch (error) {
       toast(error instanceof Error ? error.message : '抖音登录失败', 'error')
-    } finally {
-      this.setData({ loggingIn: false })
-    }
-  },
-
-  onNicknameInput(event: { detail: { value?: string } }) {
-    this.setData({ nickname: event.detail.value || '' })
-  },
-
-  onPasswordInput(event: { detail: { value?: string } }) {
-    this.setData({ password: event.detail.value || '' })
-  },
-
-  async accountLogin() {
-    if (this.data.loggingIn) return
-    if (!this.data.nickname.trim() || !this.data.password) {
-      toast('请输入昵称和密码', 'error')
-      return
-    }
-    this.setData({ loggingIn: true })
-    try {
-      const result = await api.accountLogin(this.data.nickname.trim(), this.data.password)
-      this.applyLogin(result)
-    } catch (error) {
-      toast(error instanceof Error ? error.message : '登录失败', 'error')
     } finally {
       this.setData({ loggingIn: false })
     }
@@ -88,9 +75,7 @@ Page({
     setAuth(result)
     this.setData({
       token: result.token,
-      user: result.user,
-      nickname: '',
-      password: ''
+      user: result.user
     })
     toast(result.isNew ? '账号已创建' : '登录成功', 'success')
   },
@@ -118,3 +103,28 @@ Page({
 
   goProfile() {}
 })
+
+function getUserProfile(): Promise<DouyinProfile> {
+  return new Promise<DouyinProfile>((resolve, reject) => {
+    tt.getUserProfile({
+      success(result) {
+        const nickname = result.userInfo.nickName.trim()
+        if (!nickname) {
+          reject(new Error('未获取到抖音昵称，请重新授权'))
+          return
+        }
+        resolve({
+          nickname,
+          avatar: result.userInfo.avatarUrl
+        })
+      },
+      fail(error) {
+        if (/privacy agreement|privacy scope|APIScopeError/i.test(error.errMsg || '')) {
+          reject(new Error('请先在抖音开放平台声明用户资料隐私权限'))
+          return
+        }
+        reject(new Error('未授权抖音昵称和头像，登录已取消'))
+      }
+    })
+  })
+}

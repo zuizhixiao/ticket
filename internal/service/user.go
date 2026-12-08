@@ -246,12 +246,16 @@ func WeChatLogin(db *gorm.DB, code string, wc *wechat.Client) (*model.User, stri
 
 // ---------- 抖音小程序登录 ----------
 
-// DouyinLogin 用 tt.login 的临时 code 换取 openid 并签发本地登录态。
-func DouyinLogin(db *gorm.DB, code string) (*model.User, string, bool, error) {
+// DouyinLogin 用 tt.login 的临时 code 换取 openid，并保存授权后的昵称头像。
+func DouyinLogin(db *gorm.DB, code, nickname, avatar string) (*model.User, string, bool, error) {
 	cfg := config.C.Douyin
 	session, err := douyin.ExchangeCode(context.Background(), cfg.AppID, cfg.AppSecret, code)
 	if err != nil {
 		return nil, "", false, ErrDouyinService
+	}
+	nickname = strings.TrimSpace(nickname)
+	if err := validateNickname(nickname); err != nil {
+		return nil, "", false, err
 	}
 
 	u, err := repository.GetUserByDouyinOpenid(db, session.OpenID)
@@ -260,17 +264,13 @@ func DouyinLogin(db *gorm.DB, code string) (*model.User, string, bool, error) {
 		if !repository.IsNotFound(err) {
 			return nil, "", false, err
 		}
-		suffix := session.OpenID
-		if len(suffix) > 6 {
-			suffix = suffix[len(suffix)-6:]
-		}
-		nickname := "抖音影迷" + suffix
 		password, err := HashPassword(fmt.Sprintf("douyin:%s:%d", session.OpenID, time.Now().UnixNano()))
 		if err != nil {
 			return nil, "", false, err
 		}
 		u = &model.User{
 			Nickname:     nickname,
+			Avatar:       avatar,
 			Password:     password,
 			DouyinOpenid: session.OpenID,
 			Role:         model.RoleUser,
@@ -285,7 +285,17 @@ func DouyinLogin(db *gorm.DB, code string) (*model.User, string, bool, error) {
 	}
 
 	now := time.Now().Unix()
-	_ = repository.UpdateUserFields(db, u.Id, map[string]any{"lastLoginTime": now})
+	if !isNew {
+		if err := repository.UpdateUserFields(db, u.Id, map[string]any{
+			"nickname": nickname, "avatar": avatar, "lastLoginTime": now, "updateTime": now,
+		}); err != nil {
+			return nil, "", false, err
+		}
+		u.Nickname = nickname
+		u.Avatar = avatar
+	} else {
+		_ = repository.UpdateUserFields(db, u.Id, map[string]any{"lastLoginTime": now})
+	}
 	token, err := issueToken(u)
 	return u, token, isNew, err
 }

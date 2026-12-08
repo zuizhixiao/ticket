@@ -77,13 +77,19 @@ func Login(c *gin.Context) {
 // DouyinLogin 使用抖音小程序 tt.login 的临时 code 登录。
 func DouyinLogin(c *gin.Context) {
 	var req struct {
-		Code string `json:"code"`
+		Code     string `json:"code"`
+		Nickname string `json:"nickname"`
+		Avatar   string `json:"avatar"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.ParamError(c, "参数格式错误")
 		return
 	}
-	u, token, isNew, err := service.DouyinLogin(config.DB, req.Code)
+	if strings.TrimSpace(req.Nickname) == "" {
+		response.ParamError(c, "请授权抖音昵称和头像后登录")
+		return
+	}
+	u, token, isNew, err := service.DouyinLogin(config.DB, req.Code, req.Nickname, req.Avatar)
 	if err != nil {
 		replyServiceError(c, err)
 		return

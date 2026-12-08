@@ -61,12 +61,8 @@ export const api = {
     return request('/templates')
   },
 
-  douyinLogin(code: string): Promise<LoginResult> {
-    return request('/douyin/login', 'POST', { code })
-  },
-
-  accountLogin(nickname: string, password: string): Promise<LoginResult> {
-    return request('/auth/login', 'POST', { nickname, password })
+  douyinLogin(code: string, nickname: string, avatar: string): Promise<LoginResult> {
+    return request('/douyin/login', 'POST', { code, nickname, avatar })
   },
 
   me(): Promise<LoginResult['user']> {

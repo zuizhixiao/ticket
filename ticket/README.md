@@ -43,11 +43,13 @@ $env:DOUYIN_APP_SECRET='...'
 
 AppSecret 只能保存在服务端。已有 Web 账号仍可使用昵称和密码登录。
 
+抖音登录必须先取得用户授权的昵称；用户拒绝或资料获取失败时会终止登录，不再生成默认昵称。
+
 ## 发布前检查
 
 - 将 `config.ts` 的 `API_BASE` 改为已备案 HTTPS 域名。
 - 将 `project.config.json` 的 `urlCheck` 恢复为 `true`。
-- 在抖音开放平台的小程序隐私协议中声明“相册（选择图片/保存图片）”，覆盖 `tt.chooseMedia`、`tt.chooseImage` 和 `tt.saveImageToPhotosAlbum`。
+- 在抖音开放平台的小程序隐私协议中声明“相册（选择图片/保存图片）”和“用户资料”，覆盖 `tt.chooseMedia`、`tt.chooseImage`、`tt.saveImageToPhotosAlbum` 和 `tt.getUserProfile`。
 - 隐私用途说明可写为：“用于选择用户提供的电影海报作为票根素材，以及保存用户主动生成的票根图片到相册。”
 - 在抖音开发者平台添加 `https://tk.6612138.xyz` 为 request、uploadFile 合法域名。
 - 添加 `https://static-pro.guangdianyun.tv` 为 downloadFile 合法域名。
