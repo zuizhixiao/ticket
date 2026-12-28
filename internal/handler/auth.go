@@ -183,6 +183,8 @@ func replyServiceError(c *gin.Context, err error) {
 		response.BizError(c, err.Error())
 	case errors.Is(err, service.ErrWechatService), errors.Is(err, service.ErrNotSubscribed),
 		errors.Is(err, service.ErrDouyinService),
+		errors.Is(err, service.ErrTextRisk), errors.Is(err, service.ErrImageRisk),
+		errors.Is(err, service.ErrModerationUnavailable),
 		errors.Is(err, service.ErrImageType), errors.Is(err, service.ErrImageExt),
 		errors.Is(err, service.ErrImageTooLarge), errors.Is(err, service.ErrTemplateDenied),
 		errors.Is(err, service.ErrStorageUpload), errors.Is(err, service.ErrStorageDelete):

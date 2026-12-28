@@ -12,8 +12,6 @@ import (
 	"io"
 	"math/rand"
 	"net/http"
-	"path/filepath"
-	"strings"
 	"time"
 
 	"golang.org/x/image/bmp"
@@ -47,10 +45,6 @@ var allowedUploadTypes = map[string]bool{
 	model.ImageTypeTemplate: true,
 }
 
-var allowedExts = map[string]bool{
-	".jpg": true, ".jpeg": true, ".png": true, ".gif": true, ".bmp": true, ".webp": true,
-}
-
 // UploadParam 上传入参(文件流由调用方持有)。
 type UploadParam struct {
 	UserId      int
@@ -72,15 +66,6 @@ func UploadImage(db *gorm.DB, p UploadParam) (*model.Image, error) {
 	if p.ImgType == model.ImageTypeTemplate && !p.IsAdmin {
 		return nil, ErrTemplateDenied
 	}
-	ext := strings.ToLower(filepath.Ext(p.Filename))
-	if !allowedExts[ext] {
-		return nil, ErrImageExt
-	}
-	contentType := p.ContentType
-	if contentType == "" || !strings.HasPrefix(contentType, "image/") {
-		return nil, ErrImageType
-	}
-
 	// 读入内存(≤10MB),两种 SDK 均需可测长度/字节流。
 	buf, err := io.ReadAll(io.LimitReader(p.Reader, maxUploadBytes+1))
 	if err != nil {
@@ -88,6 +73,19 @@ func UploadImage(db *gorm.DB, p UploadParam) (*model.Image, error) {
 	}
 	if len(buf) > maxUploadBytes {
 		return nil, ErrImageTooLarge
+	}
+	decoded, err := decodeAny(buf)
+	if err != nil {
+		return nil, ErrImageType
+	}
+	bounds := decoded.Bounds()
+	if bounds.Dx() <= 0 || bounds.Dy() <= 0 || bounds.Dx() > 16000 || bounds.Dy() > 16000 ||
+		int64(bounds.Dx())*int64(bounds.Dy()) > 64_000_000 {
+		return nil, ErrImageTooLarge
+	}
+	ext, contentType := detectImageFormat(buf)
+	if ext == "" {
+		return nil, ErrImageType
 	}
 
 	date := time.Now().Format("20060102")
@@ -100,13 +98,18 @@ func UploadImage(db *gorm.DB, p UploadParam) (*model.Image, error) {
 	if err != nil {
 		return nil, ErrStorageUpload
 	}
+	if err := CheckImageURL(url); err != nil {
+		_ = storage.Default.Delete(context.Background(), object)
+		return nil, err
+	}
 
 	img := &model.Image{
-		UserId:   p.UserId,
-		Type:     p.ImgType,
-		Filename: p.Filename,
-		Url:      url,
-		Ip:       p.Ip,
+		UserId:           p.UserId,
+		Type:             p.ImgType,
+		Filename:         p.Filename,
+		Url:              url,
+		ModerationStatus: model.ModerationApproved,
+		Ip:               p.Ip,
 	}
 
 	// 成品/海报:生成压缩图(尽力而为,失败不影响原图)
@@ -125,6 +128,23 @@ func UploadImage(db *gorm.DB, p UploadParam) (*model.Image, error) {
 		return img, nil
 	}
 	return img, nil
+}
+
+func detectImageFormat(buf []byte) (ext, contentType string) {
+	switch http.DetectContentType(buf) {
+	case "image/jpeg":
+		return ".jpg", "image/jpeg"
+	case "image/png":
+		return ".png", "image/png"
+	case "image/gif":
+		return ".gif", "image/gif"
+	case "image/webp":
+		return ".webp", "image/webp"
+	case "image/bmp", "image/x-ms-bmp":
+		return ".bmp", "image/bmp"
+	default:
+		return "", ""
+	}
 }
 
 // UserProducts 当前用户成品分页。

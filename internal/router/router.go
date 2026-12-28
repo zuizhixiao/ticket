@@ -44,6 +44,7 @@ func registerAPI(r *gin.Engine, cfg *config.Config) {
 	api.POST("/douyin/login", handler.DouyinLogin)
 	api.POST("/auth/reset-password", handler.ResetPassword)
 	api.GET("/templates", handler.PublicTemplates)
+	api.POST("/content/text/check", handler.CheckText)
 	api.Any("/wechat/message", handler.WechatMessageHandler)
 	api.POST("/wechat/login", handler.WechatLogin)
 

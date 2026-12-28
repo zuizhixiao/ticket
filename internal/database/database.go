@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS "ticket_image" (
   "filename" varchar(200),
   "url" varchar(500),
   "thumbUrl" varchar(500) DEFAULT '',
+  "moderationStatus" varchar(16) NOT NULL DEFAULT 'pending',
   "ip" varchar(64),
   "createTime" bigint
 );

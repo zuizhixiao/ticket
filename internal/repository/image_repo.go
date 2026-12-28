@@ -15,7 +15,10 @@ func CreateImage(db *gorm.DB, img *model.Image) error {
 // PageImageByUserAndType 分页查询某用户某类型图片(新→旧)。
 func PageImageByUserAndType(db *gorm.DB, userId int, imgType string, page, size int) ([]model.Image, error) {
 	var list []model.Image
-	q := db.Model(&model.Image{}).Where("userId = ? AND type = ?", userId, imgType)
+	q := db.Model(&model.Image{}).Where(
+		"userId = ? AND type = ? AND moderationStatus = ?",
+		userId, imgType, model.ModerationApproved,
+	)
 	if page > 0 && size > 0 {
 		q = q.Order("id desc").Limit(size).Offset((page - 1) * size)
 	} else {
@@ -27,7 +30,10 @@ func PageImageByUserAndType(db *gorm.DB, userId int, imgType string, page, size 
 
 func CountImageByUserAndType(db *gorm.DB, userId int, imgType string) (int64, error) {
 	var n int64
-	err := db.Model(&model.Image{}).Where("userId = ? AND type = ?", userId, imgType).Count(&n).Error
+	err := db.Model(&model.Image{}).Where(
+		"userId = ? AND type = ? AND moderationStatus = ?",
+		userId, imgType, model.ModerationApproved,
+	).Count(&n).Error
 	return n, err
 }
 
@@ -50,7 +56,7 @@ func AdminPageImagesByType(db *gorm.DB, imgType string, page, size int) ([]Admin
 	q := db.Table("ticket_image").
 		Select("ticket_image.*, IFNULL(u.nickname, '游客') AS nickname").
 		Joins("LEFT JOIN ticket_user AS u ON u.id = ticket_image.userId").
-		Where("ticket_image.type = ?", imgType).
+		Where("ticket_image.type = ? AND ticket_image.moderationStatus = ?", imgType, model.ModerationApproved).
 		Order("ticket_image.id DESC")
 	if page > 0 && size > 0 {
 		q = q.Limit(size).Offset((page - 1) * size)
@@ -62,7 +68,10 @@ func AdminPageImagesByType(db *gorm.DB, imgType string, page, size int) ([]Admin
 // CountImageByType 按类型统计全部图片。
 func CountImageByType(db *gorm.DB, imgType string) (int64, error) {
 	var n int64
-	err := db.Model(&model.Image{}).Where("type = ?", imgType).Count(&n).Error
+	err := db.Model(&model.Image{}).Where(
+		"type = ? AND moderationStatus = ?",
+		imgType, model.ModerationApproved,
+	).Count(&n).Error
 	return n, err
 }
 
@@ -81,8 +90,8 @@ func DeleteImageByID(db *gorm.DB, id int) error {
 func PendingThumbImages(db *gorm.DB, afterID, limit int) ([]model.Image, error) {
 	var list []model.Image
 	err := db.Model(&model.Image{}).
-		Where("type IN ? AND (thumbUrl IS NULL OR thumbUrl = '') AND id > ?",
-			[]string{model.ImageTypeProduct, model.ImageTypePoster}, afterID).
+		Where("type IN ? AND moderationStatus = ? AND (thumbUrl IS NULL OR thumbUrl = '') AND id > ?",
+			[]string{model.ImageTypeProduct, model.ImageTypePoster}, model.ModerationApproved, afterID).
 		Order("id ASC").
 		Limit(limit).
 		Find(&list).Error
@@ -92,8 +101,8 @@ func PendingThumbImages(db *gorm.DB, afterID, limit int) ([]model.Image, error) 
 func CountPendingThumbs(db *gorm.DB) (int64, error) {
 	var n int64
 	err := db.Model(&model.Image{}).
-		Where("type IN ? AND (thumbUrl IS NULL OR thumbUrl = '')",
-			[]string{model.ImageTypeProduct, model.ImageTypePoster}).
+		Where("type IN ? AND moderationStatus = ? AND (thumbUrl IS NULL OR thumbUrl = '')",
+			[]string{model.ImageTypeProduct, model.ImageTypePoster}, model.ModerationApproved).
 		Count(&n).Error
 	return n, err
 }
