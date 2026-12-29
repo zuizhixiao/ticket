@@ -1,7 +1,11 @@
 package handler
 
 import (
+	"bytes"
+	"encoding/base64"
+	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -22,13 +26,9 @@ func Upload(c *gin.Context) {
 	if imgType == "" {
 		imgType = model.ImageTypeProduct
 	}
-
-	// 游客仅允许海报与成品;其余类型需登录管理员
-	if claims == nil {
-		if imgType != model.ImageTypePoster && imgType != model.ImageTypeProduct {
-			response.Forbidden(c, "请先登录后上传")
-			return
-		}
+	userId, isAdmin, ok := uploader(c, claims, imgType)
+	if !ok {
+		return
 	}
 
 	file, header, err := c.Request.FormFile("file")
@@ -37,12 +37,6 @@ func Upload(c *gin.Context) {
 		return
 	}
 	defer file.Close()
-
-	userId, isAdmin := 0, false
-	if claims != nil {
-		userId = claims.UserId
-		isAdmin = claims.Role == model.RoleAdmin
-	}
 
 	img, err := service.UploadImage(config.DB, service.UploadParam{
 		UserId:      userId,
@@ -58,6 +52,74 @@ func Upload(c *gin.Context) {
 		replyServiceError(c, err)
 		return
 	}
+	replyUploadedImage(c, img)
+}
+
+type base64UploadRequest struct {
+	Type     string `json:"type"`
+	Filename string `json:"filename"`
+	Data     string `json:"data"`
+}
+
+// UploadBase64 为小程序部分运行时不兼容 multipart 时提供 JSON 上传通道。
+func UploadBase64(c *gin.Context) {
+	claims, _ := middleware.ClaimsOf(c)
+	limit := int64(base64.StdEncoding.EncodedLen(service.MaxUploadBytes) + 64<<10)
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+
+	var req base64UploadRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ParamError(c, "图片数据无效或超出限制")
+		return
+	}
+	if req.Type == "" {
+		req.Type = model.ImageTypeProduct
+	}
+	userId, isAdmin, ok := uploader(c, claims, req.Type)
+	if !ok {
+		return
+	}
+	data := strings.TrimSpace(req.Data)
+	if strings.HasPrefix(data, "data:image/") {
+		if comma := strings.IndexByte(data, ','); comma >= 0 {
+			data = data[comma+1:]
+		}
+	}
+	raw, err := base64.StdEncoding.DecodeString(data)
+	if err != nil || len(raw) == 0 {
+		response.ParamError(c, "图片数据无效")
+		return
+	}
+
+	img, err := service.UploadImage(config.DB, service.UploadParam{
+		UserId:      userId,
+		ImgType:     req.Type,
+		IsAdmin:     isAdmin,
+		Ip:          c.ClientIP(),
+		Filename:    req.Filename,
+		ContentType: "application/octet-stream",
+		Size:        int64(len(raw)),
+		Reader:      bytes.NewReader(raw),
+	})
+	if err != nil {
+		replyServiceError(c, err)
+		return
+	}
+	replyUploadedImage(c, img)
+}
+
+func uploader(c *gin.Context, claims *middleware.JWT, imgType string) (int, bool, bool) {
+	if claims == nil {
+		if imgType != model.ImageTypePoster && imgType != model.ImageTypeProduct {
+			response.Forbidden(c, "请先登录后上传")
+			return 0, false, false
+		}
+		return 0, false, true
+	}
+	return claims.UserId, claims.Role == model.RoleAdmin, true
+}
+
+func replyUploadedImage(c *gin.Context, img *model.Image) {
 	response.OK(c, gin.H{
 		"id":         img.Id,
 		"url":        img.Url,

@@ -121,6 +121,11 @@
   border-style: solid;
 }
 
+.poster-checking {
+  pointer-events: none;
+  opacity: 0.8;
+}
+
 .poster-plus {
   display: flex;
   width: 86rpx;

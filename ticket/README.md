@@ -51,11 +51,10 @@ AppSecret 只能保存在服务端。已有 Web 账号仍可使用昵称和密�
 - 将 `project.config.json` 的 `urlCheck` 恢复为 `true`。
 - 在抖音开放平台的小程序隐私协议中声明“相册（选择图片/保存图片）”和“用户资料”，覆盖 `tt.chooseMedia`、`tt.chooseImage`、`tt.saveImageToPhotosAlbum` 和 `tt.getUserProfile`。
 - 隐私用途说明可写为：“用于选择用户提供的电影海报作为票根素材，以及保存用户主动生成的票根图片到相册。”
-- 在抖音开发者平台添加 `https://tk.6612138.xyz` 为 request、uploadFile 合法域名。
-- 添加 `https://static-pro.guangdianyun.tv` 为 downloadFile 合法域名。
+- 在抖音开发者平台添加 `https://tk.6612138.xyz` 为 request、uploadFile 合法域名。模板图片经同域 `/api/templates/:id/image` 获取，不再需要单独放行模板源站。
 - 对象存储图片使用其他域名时也必须加入 downloadFile 合法域名。
 - 部署包含 `/api/douyin/login` 的最新 Go 后端，并配置 `DOUYIN_APP_ID`、`DOUYIN_APP_SECRET`。
 - 替换 `project.config.json` 中的 AppID 为正式小程序 AppID。
 - 配置隐私政策、用户协议、相册授权说明和账号注销能力。
-- 对用户上传的海报和生成内容增加内容安全审核。
+- 海报与成品图片必须先通过服务端图片安全检测，风险图片不得挂载到页面状态；票面文字必须先通过风险词和平台文本检测，风险内容不得进入 Canvas 预览。
 - 在真机验证 Canvas 导出、相册授权拒绝、低端机内存和弱网上传。

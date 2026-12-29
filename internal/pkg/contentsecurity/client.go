@@ -4,6 +4,7 @@ package contentsecurity
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,9 +24,12 @@ const (
 
 // Client 使用小程序凭据调用抖音内容安全服务。
 type Client struct {
-	appID      string
-	appSecret  string
-	httpClient *http.Client
+	appID              string
+	appSecret          string
+	tokenEndpoint      string
+	textCheckEndpoint  string
+	imageCheckEndpoint string
+	httpClient         *http.Client
 
 	mu       sync.Mutex
 	token    string
@@ -54,9 +58,12 @@ type checkResponse struct {
 // New 创建内容安全客户端。
 func New(appID, appSecret string) *Client {
 	return &Client{
-		appID:      appID,
-		appSecret:  appSecret,
-		httpClient: &http.Client{Timeout: 12 * time.Second},
+		appID:              appID,
+		appSecret:          appSecret,
+		tokenEndpoint:      tokenURL,
+		textCheckEndpoint:  textCheckURL,
+		imageCheckEndpoint: imageCheckURL,
+		httpClient:         &http.Client{Timeout: 12 * time.Second},
 	}
 }
 
@@ -67,20 +74,20 @@ func (c *Client) Enabled() bool {
 
 // CheckText 检测文本是否包含风险内容。
 func (c *Client) CheckText(ctx context.Context, text string) (bool, error) {
-	return c.check(ctx, textCheckURL, true, func(_ string) any {
+	return c.check(ctx, c.textCheckEndpoint, true, func(_ string) any {
 		return map[string]any{
 			"tasks": []map[string]string{{"content": text}},
 		}
 	})
 }
 
-// CheckImage 检测公网图片是否包含风险内容。
-func (c *Client) CheckImage(ctx context.Context, imageURL string) (bool, error) {
-	return c.check(ctx, imageCheckURL, false, func(token string) any {
+// CheckImageData 提交图片数据检测，避免内容安全平台回源下载对象存储地址。
+func (c *Client) CheckImageData(ctx context.Context, imageData []byte) (bool, error) {
+	return c.check(ctx, c.imageCheckEndpoint, false, func(token string) any {
 		return map[string]any{
 			"app_id":       c.appID,
 			"access_token": token,
-			"image":        imageURL,
+			"image_data":   base64.StdEncoding.EncodeToString(imageData),
 		}
 	})
 }
@@ -197,7 +204,11 @@ func (c *Client) getToken(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, bytes.NewReader(payload))
+	endpoint := c.tokenEndpoint
+	if endpoint == "" {
+		endpoint = tokenURL
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
 	if err != nil {
 		return "", err
 	}

@@ -46,6 +46,21 @@ func PublicTemplates(db *gorm.DB) ([]model.Template, error) {
 	return repository.ListPublicTemplates(db)
 }
 
+// PublicTemplateImageURL 返回可供小程序经同域接口读取的上架模板地址。
+func PublicTemplateImageURL(db *gorm.DB, id int) (string, error) {
+	t, err := repository.GetTemplateByID(db, id)
+	if err != nil {
+		if repository.IsNotFound(err) {
+			return "", ErrTemplateNotFound
+		}
+		return "", err
+	}
+	if t.UserId != 0 || t.Status != model.StatusNormal || strings.TrimSpace(t.Url) == "" {
+		return "", ErrTemplateNotFound
+	}
+	return t.Url, nil
+}
+
 // AdminCreateTemplate 新增系统模板(默认置顶展示)。
 func AdminCreateTemplate(db *gorm.DB, in TemplateInput) (*model.Template, error) {
 	if strings.TrimSpace(in.Url) == "" {

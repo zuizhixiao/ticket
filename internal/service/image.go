@@ -36,7 +36,10 @@ var (
 	ErrTemplateDenied = errors.New("仅管理员可上传模板图片")
 )
 
-const maxUploadBytes = 10 << 20 // 10MB
+const (
+	MaxUploadBytes    = 10 << 20 // 10MB
+	moderationMaxEdge = 720
+)
 
 var allowedUploadTypes = map[string]bool{
 	model.ImageTypePoster:   true,
@@ -67,11 +70,11 @@ func UploadImage(db *gorm.DB, p UploadParam) (*model.Image, error) {
 		return nil, ErrTemplateDenied
 	}
 	// 读入内存(≤10MB),两种 SDK 均需可测长度/字节流。
-	buf, err := io.ReadAll(io.LimitReader(p.Reader, maxUploadBytes+1))
+	buf, err := io.ReadAll(io.LimitReader(p.Reader, MaxUploadBytes+1))
 	if err != nil {
 		return nil, ErrStorageUpload
 	}
-	if len(buf) > maxUploadBytes {
+	if len(buf) > MaxUploadBytes {
 		return nil, ErrImageTooLarge
 	}
 	decoded, err := decodeAny(buf)
@@ -87,6 +90,13 @@ func UploadImage(db *gorm.DB, p UploadParam) (*model.Image, error) {
 	if ext == "" {
 		return nil, ErrImageType
 	}
+	checkImage, err := makeThumb(buf, moderationMaxEdge)
+	if err != nil {
+		return nil, ErrImageType
+	}
+	if err := CheckImageBytes(checkImage); err != nil {
+		return nil, err
+	}
 
 	date := time.Now().Format("20060102")
 	object := fmt.Sprintf("%s/%s/%d%03d%s", p.ImgType, date, time.Now().UnixMilli(), rand.Intn(1000), ext)
@@ -97,10 +107,6 @@ func UploadImage(db *gorm.DB, p UploadParam) (*model.Image, error) {
 	url, err := storage.Default.Put(context.Background(), object, bytes.NewReader(buf), int64(len(buf)), contentType)
 	if err != nil {
 		return nil, ErrStorageUpload
-	}
-	if err := CheckImageURL(url); err != nil {
-		_ = storage.Default.Delete(context.Background(), object)
-		return nil, err
 	}
 
 	img := &model.Image{
@@ -292,11 +298,11 @@ func BackfillImageThumb(db *gorm.DB, img *model.Image) error {
 		return fmt.Errorf("下载原图失败: %w", err)
 	}
 	defer resp.Body.Close()
-	buf, err := io.ReadAll(io.LimitReader(resp.Body, maxUploadBytes+1))
+	buf, err := io.ReadAll(io.LimitReader(resp.Body, MaxUploadBytes+1))
 	if err != nil {
 		return fmt.Errorf("读取原图失败: %w", err)
 	}
-	if len(buf) > maxUploadBytes {
+	if len(buf) > MaxUploadBytes {
 		return fmt.Errorf("原图超过 10MB,跳过")
 	}
 	thumb, err := MakeThumbBytes(buf)

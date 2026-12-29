@@ -1,5 +1,12 @@
 import { API_BASE } from '../config'
-import type { LoginResult, Paged, ProductImage, TicketTemplate, UploadResult } from '../types'
+import type {
+  LoginResult,
+  Paged,
+  ProductImage,
+  TextCheckResult,
+  TicketTemplate,
+  UploadResult
+} from '../types'
 import { clearAuth, getToken } from './storage'
 
 interface ApiEnvelope<T> {
@@ -8,18 +15,24 @@ interface ApiEnvelope<T> {
   data: T
 }
 
+class ApiFormatError extends Error {
+  constructor() {
+    super('服务返回格式错误')
+  }
+}
+
 function parseBody<T>(raw: object | string | ArrayBuffer): ApiEnvelope<T> {
   let value: unknown = raw
   if (typeof raw === 'string') {
     try {
       value = JSON.parse(raw)
     } catch {
-      throw new Error('服务返回格式错误')
+      throw new ApiFormatError()
     }
   }
   const body = value as ApiEnvelope<T>
   if (!body || typeof body.code !== 'number') {
-    throw new Error('服务返回格式错误')
+    throw new ApiFormatError()
   }
   return body
 }
@@ -61,6 +74,10 @@ export const api = {
     return request('/templates')
   },
 
+  checkText(fields: Record<string, string>): Promise<TextCheckResult> {
+    return request('/content/text/check', 'POST', { fields })
+  },
+
   douyinLogin(code: string, nickname: string, avatar: string): Promise<LoginResult> {
     return request('/douyin/login', 'POST', { code, nickname, avatar })
   },
@@ -78,7 +95,22 @@ export const api = {
   }
 }
 
-export function uploadImage(filePath: string, type: 'poster' | 'product'): Promise<UploadResult> {
+export async function uploadImage(
+  filePath: string,
+  type: 'poster' | 'product'
+): Promise<UploadResult> {
+  try {
+    return await uploadMultipart(filePath, type)
+  } catch (error) {
+    if (!(error instanceof ApiFormatError)) throw error
+    return uploadBase64(filePath, type)
+  }
+}
+
+function uploadMultipart(
+  filePath: string,
+  type: 'poster' | 'product'
+): Promise<UploadResult> {
   const token = getToken()
   return new Promise<UploadResult>((resolve, reject) => {
     tt.uploadFile({
@@ -102,6 +134,57 @@ export function uploadImage(filePath: string, type: 'poster' | 'product'): Promi
       },
       fail(error) {
         reject(new Error(error.errMsg || '上传失败'))
+      }
+    })
+  })
+}
+
+function uploadBase64(
+  filePath: string,
+  type: 'poster' | 'product'
+): Promise<UploadResult> {
+  return new Promise<UploadResult>((resolve, reject) => {
+    tt.getFileSystemManager().readFile({
+      filePath,
+      encoding: 'base64',
+      success(file) {
+        const token = getToken()
+        tt.request({
+          url: API_BASE + '/api/uploads/base64',
+          method: 'POST',
+          data: {
+            type,
+            filename: filePath.split(/[\\/]/).pop() || type,
+            data: file.data
+          },
+          header: {
+            'content-type': 'application/json',
+            ...(token ? { Authorization: 'Bearer ' + token } : {})
+          },
+          success(response) {
+            try {
+              const body = parseBody<UploadResult>(response.data)
+              if (response.statusCode === 401) clearAuth()
+              if (
+                response.statusCode < 200 ||
+                response.statusCode >= 300 ||
+                body.code !== 0
+              ) {
+                reject(new Error(body.message || '上传失败'))
+                return
+              }
+              resolve(body.data)
+            } catch (error) {
+              reject(error)
+            }
+          },
+          fail(error) {
+            reject(new Error(error.errMsg || '上传失败'))
+          }
+        })
+      },
+      fail(error) {
+        reject(new Error(error.errMsg || '读取图片失败'))
       }
     })
   })

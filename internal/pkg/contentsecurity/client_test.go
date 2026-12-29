@@ -1,7 +1,11 @@
 package contentsecurity
 
 import (
+	"context"
+	"encoding/base64"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -60,5 +64,50 @@ func TestContainsRisk(t *testing.T) {
 				t.Fatalf("containsRisk() = %v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+func TestCheckImageDataUsesInlineImage(t *testing.T) {
+	imageCheck := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/token" {
+			_, _ = w.Write([]byte(`{"err_no":0,"data":{"access_token":"test-token","expires_in":7200}}`))
+			return
+		}
+		var payload struct {
+			ImageData string `json:"image_data"`
+			Image     string `json:"image"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if payload.Image != "" {
+			http.Error(w, "unexpected image URL", http.StatusBadRequest)
+			return
+		}
+		imageCheck <- payload.ImageData
+		_, _ = w.Write([]byte(`{"error":0,"message":"ok","predicts":[{"model_name":"porn","hit":false}]}`))
+	}))
+	defer server.Close()
+
+	client := &Client{
+		appID:              "app-id",
+		appSecret:          "app-secret",
+		tokenEndpoint:      server.URL + "/token",
+		imageCheckEndpoint: server.URL + "/image",
+		httpClient:         server.Client(),
+	}
+	imageData := []byte("small-jpeg")
+	risky, err := client.CheckImageData(context.Background(), imageData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if risky {
+		t.Fatal("CheckImageData() classified safe image as risky")
+	}
+	if got := <-imageCheck; got != base64.StdEncoding.EncodeToString(imageData) {
+		t.Fatalf("image_data = %q", got)
 	}
 }

@@ -140,9 +140,9 @@ func checkRemoteText(text string) (bool, error) {
 	return risky, nil
 }
 
-// CheckImageURL 检测已上传到公网对象存储的图片。
-func CheckImageURL(imageURL string) error {
-	if strings.TrimSpace(imageURL) == "" {
+// CheckImageBytes 检测待上传图片的压缩副本。
+func CheckImageBytes(imageData []byte) error {
+	if len(imageData) == 0 {
 		return ErrImageRisk
 	}
 	client := getModerationClient()
@@ -152,7 +152,7 @@ func CheckImageURL(imageURL string) error {
 		}
 		return nil
 	}
-	risky, err := client.CheckImage(context.Background(), imageURL)
+	risky, err := client.CheckImageData(context.Background(), imageData)
 	if err != nil {
 		log.Printf("[content-security] image check failed: %v", err)
 		return ErrModerationUnavailable

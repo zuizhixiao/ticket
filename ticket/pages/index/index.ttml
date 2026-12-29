@@ -59,7 +59,14 @@
       <text>电影海报</text>
       <text class="hint">JPG / PNG</text>
     </view>
-    <view wx:if="{{!posterPath}}" class="poster-picker" bindtap="choosePoster">
+    <view wx:if="{{moderatingPoster}}" class="poster-picker poster-checking">
+      <view class="poster-plus">...</view>
+      <view>
+        <view class="poster-title">图片安全检测中</view>
+        <view class="poster-hint">通过后才会展示在票根预览中</view>
+      </view>
+    </view>
+    <view wx:elif="{{!posterPath}}" class="poster-picker" bindtap="choosePoster">
       <view class="poster-plus">+</view>
       <view>
         <view class="poster-title">从相册选择海报</view>
@@ -85,6 +92,7 @@
         value="{{fields.movieTitle}}"
         data-field="movieTitle"
         bindinput="onFieldInput"
+        maxlength="60"
         placeholder="例如：流浪地球"
       />
     </view>
@@ -109,6 +117,7 @@
         value="{{fields.cinemaName}}"
         data-field="cinemaName"
         bindinput="onFieldInput"
+        maxlength="80"
         placeholder="例如：星光国际影城"
       />
     </view>
@@ -119,6 +128,7 @@
         value="{{fields.hallSeat}}"
         data-field="hallSeat"
         bindinput="onFieldInput"
+        maxlength="60"
         placeholder="例如：3号厅 7排12座"
       />
     </view>
@@ -129,6 +139,7 @@
         value="{{fields.startTime}}"
         data-field="startTime"
         bindinput="onFieldInput"
+        maxlength="40"
         placeholder="例如：2026-02-14 19:30"
       />
     </view>
@@ -139,6 +150,7 @@
         value="{{fields.exclusiveName}}"
         data-field="exclusiveName"
         bindinput="onFieldInput"
+        maxlength="40"
         placeholder="例如：LOVE0214"
       />
     </view>

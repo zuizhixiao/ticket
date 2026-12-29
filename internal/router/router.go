@@ -44,12 +44,14 @@ func registerAPI(r *gin.Engine, cfg *config.Config) {
 	api.POST("/douyin/login", handler.DouyinLogin)
 	api.POST("/auth/reset-password", handler.ResetPassword)
 	api.GET("/templates", handler.PublicTemplates)
+	api.GET("/templates/:id/image", handler.PublicTemplateImage)
 	api.POST("/content/text/check", handler.CheckText)
 	api.Any("/wechat/message", handler.WechatMessageHandler)
 	api.POST("/wechat/login", handler.WechatLogin)
 
 	// 游客可上传海报/成品(可选鉴权,带 token 时记录归属)
 	api.POST("/uploads", middleware.JWTAuthOptional(cfg.Jwt.Secret), handler.Upload)
+	api.POST("/uploads/base64", middleware.JWTAuthOptional(cfg.Jwt.Secret), handler.UploadBase64)
 
 	// 登录用户
 	user := api.Group("", middleware.JWTAuth(cfg.Jwt.Secret))

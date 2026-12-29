@@ -56,6 +56,12 @@ export interface UploadResult {
   createTime: number
 }
 
+export interface TextCheckResult {
+  safe: boolean
+  field: string
+  message: string
+}
+
 export const DEFAULT_FIELDS: TicketFields = {
   movieTitle: '',
   language: '国语',

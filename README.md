@@ -12,6 +12,7 @@
 - **微信**:公众号消息自动回复;发送"验证码"获取 6 位码 → 网页输入兑换登录(自动绑定 openid)
 - **模板管理后台**:管理员新增/编辑/上架/下架系统模板(上传背景图 + 标题/正文颜色)
 - **抖音原生小程序**:编辑器、我的成品、个人中心、抖音一键登录与相册保存
+- **内容安全**:文字与图片在展示前送审，风险内容拦截并提示用户重新上传
 - **本地零依赖开发**:支持纯 Go SQLite(见下),无需安装 MySQL 即可起服务
 
 ## 🧱 技术栈
@@ -94,6 +95,7 @@ docker run --rm -p 8080:8080 \
 | storage | `STORAGE_TYPE` `STORAGE_ACCESS_KEY_ID` `STORAGE_ACCESS_KEY_SECRET` `STORAGE_ENDPOINT` `STORAGE_BUCKET` | `mos`=MinIO/S3,`cos`=腾讯云 |
 | wechat | `WECHAT_APP_ID` `WECHAT_APP_SECRET` `WECHAT_TOKEN` | 公众号 |
 | douyin | `DOUYIN_APP_ID` `DOUYIN_APP_SECRET` | 抖音小程序登录 |
+| content | `CONTENT_RISK_WORDS` | 自定义风险词，逗号、换行或分号分隔 |
 | jwt | `JWT_SECRET` `JWT_EXPIRE_SECONDS` | HS256 密钥与有效期(秒) |
 | admin | `ADMIN_BOOTSTRAP_NICKNAMES` | 启动时将昵称(逗号分隔,已注册用户)提升为管理员 |
 
@@ -103,7 +105,7 @@ docker run --rm -p 8080:8080 \
 
 统一响应 `{ "code": 0, "message": "ok", "data": … }`;鉴权头 `Authorization: Bearer <token>`。
 
-- 公开:`POST /api/auth/captcha|register|login|reset-password`、`POST /api/douyin/login`、`GET /api/templates`、`GET|POST /api/wechat/message`、`POST /api/wechat/login`
+- 公开:`POST /api/auth/captcha|register|login|reset-password`、`POST /api/douyin/login`、`POST /api/content/text/check`、`GET /api/templates`、`GET|POST /api/wechat/message`、`POST /api/wechat/login`
 - 登录:`GET /api/auth/me`、`PUT /api/auth/profile`、`POST /api/uploads`(multipart: file+type)、`GET /api/user/products`、`DELETE /api/user/products/:id`
 - 管理员:`GET|POST /api/admin/templates`、`PUT|DELETE /api/admin/templates/:id`
 
@@ -131,6 +133,8 @@ curl http://127.0.0.1:8080/api/nope                    # JSON 404
 ## 抖音小程序
 
 原生小程序位于 `ticket/`,运行配置见 `ticket/README.md`。当前 API 使用线上域名 `https://tk.6612138.xyz`;抖音开发者平台仍需配置请求、上传、下载合法域名。
+
+内容安全复用 `DOUYIN_APP_ID`、`DOUYIN_APP_SECRET` 获取平台访问令牌，并调用抖音文本与图片内容安全接口。图片以压缩后的图片数据送审，不依赖内容安全平台回源下载对象存储地址。配置凭据后检测失败采用失败关闭策略；历史图片记录默认标记为未审核并从成品、后台上传列表中隐藏。
 
 ## 📄 License
 

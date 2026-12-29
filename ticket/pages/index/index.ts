@@ -1,5 +1,11 @@
 import { api, uploadImage } from '../../utils/api'
-import { choosePoster, saveToAlbum, toast } from '../../utils/media'
+import { API_BASE } from '../../config'
+import { choosePoster as pickPosterImage, saveToAlbum, toast } from '../../utils/media'
+import {
+  RISK_IMAGE_MESSAGE,
+  RISK_TEXT_MESSAGE,
+  containsRiskText
+} from '../../utils/moderation'
 import { getToken } from '../../utils/storage'
 import { CANVAS_H, CANVAS_W, drawTicket } from '../../lib/drawing'
 import { DEFAULT_FIELDS } from '../../types'
@@ -20,6 +26,8 @@ const textColors = ['#f9d9c2', '#efe9db', '#d4af37', '#b9d7ff', '#f7c8d8']
 const templatePaths: Record<number, string> = {}
 let renderSequence = 0
 let previewObserver: ReturnType<typeof tt.createIntersectionObserver> | undefined
+let approvedFields: TicketFields = { ...DEFAULT_FIELDS }
+let textModerationVersion = 0
 
 Page({
   data: {
@@ -31,6 +39,7 @@ Page({
     currentTemplateId: 0,
     templatePath: '',
     posterPath: '',
+    moderatingPoster: false,
     loadingTemplates: true,
     generating: false,
     fields: { ...DEFAULT_FIELDS } as TicketFields,
@@ -49,6 +58,8 @@ Page({
   },
 
   onLoad() {
+    approvedFields = { ...DEFAULT_FIELDS }
+    textModerationVersion += 1
     const info = tt.getSystemInfoSync()
     // 页面左右各 24rpx，预览舞台不再留内边距，让画布贴边铺满。
     const width = Math.max(260, Math.floor(info.windowWidth - 26))
@@ -77,6 +88,8 @@ Page({
         this.setData({ showFloatPreview: shouldShow })
       }
     })
+    this.scheduleDraw()
+    setTimeout(() => this.scheduleDraw(), 300)
     void this.loadTemplates()
   },
 
@@ -94,6 +107,7 @@ Page({
   },
 
   onUnload() {
+    textModerationVersion += 1
     previewObserver?.disconnect()
     previewObserver = undefined
   },
@@ -121,7 +135,7 @@ Page({
     let path = templatePaths[template.id]
     if (!path) {
       try {
-        path = await downloadTemplate(template.url)
+        path = await downloadTemplate(template.id)
         templatePaths[template.id] = path
       } catch {
         path = ''
@@ -155,7 +169,7 @@ Page({
       posterPath: this.data.posterPath,
       titleColor: this.data.titleColor,
       textColor: this.data.textColor,
-      fields: this.data.fields
+      fields: approvedFields
     })
     if (onDrawn) ctx.draw(false, onDrawn)
     else ctx.draw(false, () => this.capturePreview())
@@ -181,8 +195,68 @@ Page({
   }) {
     const field = event.currentTarget.dataset.field as FieldKey | undefined
     if (!field) return
-    const fields = { ...this.data.fields, [field]: event.detail.value || '' }
-    this.setData({ fields }, () => this.scheduleDraw())
+    const value = event.detail.value || ''
+    if (containsRiskText(value)) {
+      const fields = { ...this.data.fields, [field]: approvedFields[field] }
+      this.setData({ fields }, () => this.drawCanvas())
+      toast(RISK_TEXT_MESSAGE, 'error')
+      return
+    }
+    const fields = { ...this.data.fields, [field]: value }
+    this.setData({ fields })
+    this.scheduleTextModeration()
+  },
+
+  scheduleTextModeration() {
+    const version = ++textModerationVersion
+    setTimeout(() => {
+      void this.moderateCurrentText(version)
+    }, 420)
+  },
+
+  async moderateCurrentText(version: number) {
+    const snapshot = { ...this.data.fields }
+    try {
+      const result = await api.checkText(toModerationPayload(snapshot))
+      if (version !== textModerationVersion) return
+      if (!result.safe) {
+        this.rejectTextField(result.field, result.message)
+        return
+      }
+      approvedFields = { ...snapshot }
+      this.drawCanvas()
+    } catch (error) {
+      if (version !== textModerationVersion) return
+      toast(error instanceof Error ? error.message : '内容审核服务暂不可用，请稍后重试', 'error')
+    }
+  },
+
+  async ensureTextSafe(): Promise<boolean> {
+    const version = ++textModerationVersion
+    const snapshot = { ...this.data.fields }
+    try {
+      const result = await api.checkText(toModerationPayload(snapshot))
+      if (version !== textModerationVersion) return false
+      if (!result.safe) {
+        this.rejectTextField(result.field, result.message)
+        return false
+      }
+      approvedFields = { ...snapshot }
+      this.drawCanvas()
+      return true
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '内容审核服务暂不可用，请稍后重试', 'error')
+      return false
+    }
+  },
+
+  rejectTextField(field: string, message?: string) {
+    const fields = { ...this.data.fields }
+    if (field in fields) {
+      fields[field as FieldKey] = approvedFields[field as FieldKey]
+    }
+    this.setData({ fields }, () => this.drawCanvas())
+    toast(message || RISK_TEXT_MESSAGE, 'error')
   },
 
   onSizeChange(event: {
@@ -198,12 +272,14 @@ Page({
   onLanguageChange(event: { detail: { value?: number | string } }) {
     const language = this.data.languages[Number(event.detail.value)]
     if (!language) return
+    approvedFields = { ...approvedFields, language }
     this.setData({ fields: { ...this.data.fields, language } }, () => this.scheduleDraw())
   },
 
   onFormatChange(event: { detail: { value?: number | string } }) {
     const format = this.data.formats[Number(event.detail.value)]
     if (!format) return
+    approvedFields = { ...approvedFields, format }
     this.setData({ fields: { ...this.data.fields, format } }, () => this.scheduleDraw())
   },
 
@@ -218,9 +294,18 @@ Page({
   },
 
   async choosePoster() {
+    if (this.data.moderatingPoster) return
     try {
-      const path = await choosePoster()
-      this.setData({ posterPath: path }, () => this.scheduleDraw())
+      const path = await pickPosterImage()
+      this.setData({ moderatingPoster: true })
+      try {
+        await uploadImage(path, 'poster')
+        this.setData({ posterPath: path }, () => this.scheduleDraw())
+      } catch (error) {
+        toast(error instanceof Error ? error.message : RISK_IMAGE_MESSAGE, 'error')
+      } finally {
+        this.setData({ moderatingPoster: false })
+      }
     } catch (error) {
       if (error instanceof Error && error.message !== 'cancel') toast(error.message, 'error')
     }
@@ -231,6 +316,8 @@ Page({
   },
 
   resetEditor() {
+    textModerationVersion += 1
+    approvedFields = { ...DEFAULT_FIELDS }
     const template =
       this.data.templates.find((item) => item.id === this.data.currentTemplateId) || null
     this.setData(
@@ -267,24 +354,29 @@ Page({
     if (this.data.generating || !this.validate()) return
     this.setData({ generating: true })
     try {
+      if (!(await this.ensureTextSafe())) {
+        this.setData({ generating: false })
+        return
+      }
       const filePath = await this.exportCanvas()
+      try {
+        await uploadImage(filePath, 'product')
+      } catch (error) {
+        this.setData({ generating: false })
+        toast(error instanceof Error ? error.message : RISK_IMAGE_MESSAGE, 'error')
+        return
+      }
+
       let saved = false
       try {
         await saveToAlbum(filePath)
         saved = true
       } catch {
-        toast('图片已生成，请在预览中授权保存到相册')
+        toast('图片已通过审核，请在预览中授权保存到相册')
       }
 
-      if (getToken()) {
-        try {
-          await uploadImage(filePath, 'product')
-          if (saved) toast('已保存到相册和我的成品', 'success')
-        } catch {
-          toast(saved ? '已保存到相册，云端同步失败' : '已生成，云端同步失败')
-        }
-      } else if (saved) {
-        toast('已保存到相册', 'success')
+      if (saved) {
+        toast(getToken() ? '已保存到相册和我的成品' : '已保存到相册', 'success')
       }
 
       this.setData({
@@ -350,13 +442,67 @@ Page({
   }
 })
 
-async function downloadTemplate(url: string): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
-    tt.downloadFile({
-      url,
-      success(result) {
-        if (result.statusCode >= 200 && result.statusCode < 300) resolve(result.tempFilePath)
-        else reject(new Error('模板下载失败'))
+function toModerationPayload(fields: TicketFields): Record<string, string> {
+  return {
+    movieTitle: fields.movieTitle,
+    cinemaName: fields.cinemaName,
+    hallSeat: fields.hallSeat,
+    startTime: fields.startTime,
+    exclusiveName: fields.exclusiveName,
+    language: fields.language,
+    format: fields.format
+  }
+}
+
+interface TemplateImageData {
+  data: ArrayBuffer
+  extension: string
+}
+
+async function downloadTemplate(id: number): Promise<string> {
+  const image = await requestTemplateImage(id)
+  const base64 = tt.arrayBufferToBase64({ obj: image.data }).base64
+  const filePath = `ttfile://user/template-${id}.${image.extension}`
+  const fileSystem = tt.getFileSystemManager()
+  await new Promise<void>((resolve, reject) => {
+    fileSystem.writeFile({
+      filePath,
+      data: base64,
+      encoding: 'base64',
+      success() {
+        resolve()
+      },
+      fail(error) {
+        reject(new Error(error.errMsg || '模板缓存失败'))
+      }
+    })
+  })
+  return filePath
+}
+
+function requestTemplateImage(id: number): Promise<TemplateImageData> {
+  return new Promise<TemplateImageData>((resolve, reject) => {
+    tt.request({
+      url: `${API_BASE}/api/templates/${id}/image`,
+      method: 'GET',
+      responseType: 'arraybuffer',
+      success(response) {
+        if (
+          response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          !(response.data instanceof ArrayBuffer)
+        ) {
+          reject(new Error('模板下载失败'))
+          return
+        }
+        const contentType =
+          response.header['content-type'] || response.header['Content-Type'] || ''
+        const extension = contentType.includes('png')
+          ? 'png'
+          : contentType.includes('webp')
+            ? 'webp'
+            : 'jpg'
+        resolve({ data: response.data, extension })
       },
       fail(error) {
         reject(new Error(error.errMsg || '模板下载失败'))
