@@ -16,8 +16,8 @@ import (
 
 const (
 	tokenURL      = "https://developer.toutiao.com/api/apps/v2/token"
-	textCheckURL  = "https://developer.toutiao.com/api/apps/v2/tags/text/antidirt"
-	imageCheckURL = "https://developer.toutiao.com/api/apps/v2/tags/image/antidirt"
+	textCheckURL  = "https://developer.toutiao.com/api/v2/tags/text/antidirt"
+	imageCheckURL = "https://developer.toutiao.com/api/apps/censor/image"
 	maxBodyBytes  = 2 << 20
 )
 
@@ -42,9 +42,13 @@ type tokenResponse struct {
 }
 
 type checkResponse struct {
-	ErrNo   int             `json:"err_no"`
-	ErrTips string          `json:"err_tips"`
-	Data    json.RawMessage `json:"data"`
+	ErrNo    int             `json:"err_no"`
+	ErrTips  string          `json:"err_tips"`
+	Error    int             `json:"error"`
+	Code     int             `json:"code"`
+	Message  string          `json:"message"`
+	Data     json.RawMessage `json:"data"`
+	Predicts json.RawMessage `json:"predicts"`
 }
 
 // New 创建内容安全客户端。
@@ -63,29 +67,40 @@ func (c *Client) Enabled() bool {
 
 // CheckText 检测文本是否包含风险内容。
 func (c *Client) CheckText(ctx context.Context, text string) (bool, error) {
-	return c.check(ctx, textCheckURL, map[string]any{
-		"tasks": []map[string]string{{"content": text}},
+	return c.check(ctx, textCheckURL, true, func(_ string) any {
+		return map[string]any{
+			"tasks": []map[string]string{{"content": text}},
+		}
 	})
 }
 
 // CheckImage 检测公网图片是否包含风险内容。
 func (c *Client) CheckImage(ctx context.Context, imageURL string) (bool, error) {
-	return c.check(ctx, imageCheckURL, map[string]any{
-		"tasks": []map[string]string{{"image": imageURL}},
+	return c.check(ctx, imageCheckURL, false, func(token string) any {
+		return map[string]any{
+			"app_id":       c.appID,
+			"access_token": token,
+			"image":        imageURL,
+		}
 	})
 }
 
-func (c *Client) check(ctx context.Context, endpoint string, payload any) (bool, error) {
+func (c *Client) check(
+	ctx context.Context,
+	endpoint string,
+	useTokenHeader bool,
+	buildPayload func(token string) any,
+) (bool, error) {
 	if !c.Enabled() {
 		return false, errors.New("抖音内容安全凭据未配置")
-	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return false, err
 	}
 
 	for attempt := 0; attempt < 2; attempt++ {
 		token, err := c.getToken(ctx)
+		if err != nil {
+			return false, err
+		}
+		body, err := json.Marshal(buildPayload(token))
 		if err != nil {
 			return false, err
 		}
@@ -94,7 +109,9 @@ func (c *Client) check(ctx context.Context, endpoint string, payload any) (bool,
 			return false, err
 		}
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-Token", token)
+		if useTokenHeader {
+			req.Header.Set("X-Token", token)
+		}
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
@@ -110,25 +127,59 @@ func (c *Client) check(ctx context.Context, endpoint string, payload any) (bool,
 			continue
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return false, fmt.Errorf("内容安全接口 HTTP %d", resp.StatusCode)
+			return false, fmt.Errorf("内容安全接口 HTTP %d: %s", resp.StatusCode, responseMessage(raw))
 		}
 
 		var result checkResponse
 		if err := json.Unmarshal(raw, &result); err != nil {
 			return false, err
 		}
-		if result.ErrNo != 0 {
-			if result.ErrTips == "" {
-				result.ErrTips = "内容安全检测失败"
-			}
-			return false, errors.New(result.ErrTips)
+		if (result.Code == http.StatusUnauthorized || result.Error == 2) && attempt == 0 {
+			c.invalidateToken(token)
+			continue
 		}
-		if len(result.Data) == 0 || string(result.Data) == "null" {
+		if result.ErrNo != 0 || result.Error != 0 || result.Code != 0 {
+			message := result.Message
+			if message == "" {
+				message = result.ErrTips
+			}
+			if message == "" {
+				message = "内容安全检测失败"
+			}
+			return false, errors.New(message)
+		}
+		hasData := len(result.Data) > 0 && string(result.Data) != "null"
+		hasPredicts := len(result.Predicts) > 0 && string(result.Predicts) != "null"
+		if !hasData && !hasPredicts {
 			return false, errors.New("内容安全接口未返回检测结果")
 		}
-		return containsRisk(result.Data), nil
+		return (hasData && containsRisk(result.Data)) || (hasPredicts && containsRisk(result.Predicts)), nil
 	}
 	return false, errors.New("内容安全接口鉴权失败")
+}
+
+func responseMessage(raw []byte) string {
+	var payload struct {
+		Message string `json:"message"`
+		ErrTips string `json:"err_tips"`
+		ErrMsg  string `json:"err_msg"`
+	}
+	if json.Unmarshal(raw, &payload) == nil {
+		if payload.Message != "" {
+			return payload.Message
+		}
+		if payload.ErrTips != "" {
+			return payload.ErrTips
+		}
+		if payload.ErrMsg != "" {
+			return payload.ErrMsg
+		}
+	}
+	trimmed := strings.TrimSpace(string(raw))
+	if len(trimmed) > 300 {
+		trimmed = trimmed[:300]
+	}
+	return trimmed
 }
 
 func (c *Client) getToken(ctx context.Context) (string, error) {

@@ -32,6 +32,21 @@ func TestContainsRisk(t *testing.T) {
 			want:    true,
 		},
 		{
+			name:    "text detect hit",
+			payload: `{"data":[{"code":0,"predicts":[{"hit":true,"model_name":"short_content_antidirt"}]}]}`,
+			want:    true,
+		},
+		{
+			name:    "image detect v2 hit",
+			payload: `{"error":0,"predicts":[{"model_name":"porn","hit":true}]}`,
+			want:    true,
+		},
+		{
+			name:    "image detect v2 pass",
+			payload: `{"error":0,"message":"image censor success","predicts":[{"model_name":"porn","hit":false}]}`,
+			want:    false,
+		},
+		{
 			name:    "pass decision",
 			payload: `{"suggestion":"pass","review":false}`,
 			want:    false,
