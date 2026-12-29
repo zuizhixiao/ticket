@@ -137,7 +137,8 @@ Page({
       try {
         path = await downloadTemplate(template.id)
         templatePaths[template.id] = path
-      } catch {
+      } catch (error) {
+        console.warn('template image load failed:', error)
         path = ''
       }
     }
@@ -461,7 +462,7 @@ interface TemplateImageData {
 
 async function downloadTemplate(id: number): Promise<string> {
   const image = await requestTemplateImage(id)
-  const base64 = tt.arrayBufferToBase64({ obj: image.data }).base64
+  const base64 = encodeBase64(image.data)
   const filePath = `ttfile://user/template-${id}.${image.extension}`
   const fileSystem = tt.getFileSystemManager()
   await new Promise<void>((resolve, reject) => {
@@ -478,6 +479,30 @@ async function downloadTemplate(id: number): Promise<string> {
     })
   })
   return filePath
+}
+
+function encodeBase64(buffer: ArrayBuffer): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  const bytes = new Uint8Array(buffer)
+  const parts: string[] = []
+  const bytesPerBatch = 3 * 4096
+  for (let offset = 0; offset < bytes.length; offset += bytesPerBatch) {
+    const end = Math.min(offset + bytesPerBatch, bytes.length)
+    let chunk = ''
+    for (let index = offset; index < end; index += 3) {
+      const remaining = end - index
+      const first = bytes[index]
+      const second = remaining > 1 ? bytes[index + 1] : 0
+      const third = remaining > 2 ? bytes[index + 2] : 0
+      chunk +=
+        alphabet[first >> 2] +
+        alphabet[((first & 3) << 4) | (second >> 4)] +
+        (remaining > 1 ? alphabet[((second & 15) << 2) | (third >> 6)] : '=') +
+        (remaining > 2 ? alphabet[third & 63] : '=')
+    }
+    parts.push(chunk)
+  }
+  return parts.join('')
 }
 
 function requestTemplateImage(id: number): Promise<TemplateImageData> {
