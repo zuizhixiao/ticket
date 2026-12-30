@@ -92,6 +92,7 @@
         value="{{fields.movieTitle}}"
         data-field="movieTitle"
         bindinput="onFieldInput"
+        bindblur="onFieldBlur"
         maxlength="60"
         placeholder="例如：流浪地球"
       />
@@ -117,6 +118,7 @@
         value="{{fields.cinemaName}}"
         data-field="cinemaName"
         bindinput="onFieldInput"
+        bindblur="onFieldBlur"
         maxlength="80"
         placeholder="例如：星光国际影城"
       />
@@ -128,6 +130,7 @@
         value="{{fields.hallSeat}}"
         data-field="hallSeat"
         bindinput="onFieldInput"
+        bindblur="onFieldBlur"
         maxlength="60"
         placeholder="例如：3号厅 7排12座"
       />
@@ -139,6 +142,7 @@
         value="{{fields.startTime}}"
         data-field="startTime"
         bindinput="onFieldInput"
+        bindblur="onFieldBlur"
         maxlength="40"
         placeholder="例如：2026-02-14 19:30"
       />
@@ -150,6 +154,7 @@
         value="{{fields.exclusiveName}}"
         data-field="exclusiveName"
         bindinput="onFieldInput"
+        bindblur="onFieldBlur"
         maxlength="40"
         placeholder="例如：LOVE0214"
       />

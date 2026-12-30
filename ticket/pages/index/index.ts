@@ -27,6 +27,7 @@ const templatePaths: Record<number, string> = {}
 let renderSequence = 0
 let previewObserver: ReturnType<typeof tt.createIntersectionObserver> | undefined
 let approvedFields: TicketFields = { ...DEFAULT_FIELDS }
+let lastCheckedFields: Record<FieldKey, string> = editableFieldValues(DEFAULT_FIELDS)
 let textModerationVersion = 0
 
 Page({
@@ -59,6 +60,7 @@ Page({
 
   onLoad() {
     approvedFields = { ...DEFAULT_FIELDS }
+    lastCheckedFields = editableFieldValues(approvedFields)
     textModerationVersion += 1
     const info = tt.getSystemInfoSync()
     // 页面左右各 24rpx，预览舞台不再留内边距，让画布贴边铺满。
@@ -197,37 +199,41 @@ Page({
     const field = event.currentTarget.dataset.field as FieldKey | undefined
     if (!field) return
     const value = event.detail.value || ''
+    const fields = { ...this.data.fields, [field]: value }
+    this.setData({ fields })
+  },
+
+  onFieldBlur(event: {
+    currentTarget: { dataset: { field?: string } }
+    detail: { value?: string }
+  }) {
+    const field = event.currentTarget.dataset.field as FieldKey | undefined
+    if (!field) return
+    const value = event.detail.value ?? this.data.fields[field]
+    if (value === lastCheckedFields[field]) return
     if (containsRiskText(value)) {
-      const fields = { ...this.data.fields, [field]: approvedFields[field] }
-      this.setData({ fields }, () => this.drawCanvas())
-      toast(RISK_TEXT_MESSAGE, 'error')
+      this.rejectTextField(field)
       return
     }
     const fields = { ...this.data.fields, [field]: value }
     this.setData({ fields })
-    this.scheduleTextModeration()
+    void this.moderateField(field, value)
   },
 
-  scheduleTextModeration() {
-    const version = ++textModerationVersion
-    setTimeout(() => {
-      void this.moderateCurrentText(version)
-    }, 420)
-  },
-
-  async moderateCurrentText(version: number) {
-    const snapshot = { ...this.data.fields }
+  async moderateField(field: FieldKey, value: string) {
+    const version = textModerationVersion
     try {
-      const result = await api.checkText(toModerationPayload(snapshot))
-      if (version !== textModerationVersion) return
+      const result = await api.checkText({ [field]: value })
+      if (version !== textModerationVersion || this.data.fields[field] !== value) return
       if (!result.safe) {
-        this.rejectTextField(result.field, result.message)
+        this.rejectTextField(result.field || field, result.message)
         return
       }
-      approvedFields = { ...snapshot }
+      approvedFields = { ...approvedFields, [field]: value }
+      lastCheckedFields[field] = value
       this.drawCanvas()
     } catch (error) {
-      if (version !== textModerationVersion) return
+      if (version !== textModerationVersion || this.data.fields[field] !== value) return
       toast(error instanceof Error ? error.message : '内容审核服务暂不可用，请稍后重试', 'error')
     }
   },
@@ -243,6 +249,7 @@ Page({
         return false
       }
       approvedFields = { ...snapshot }
+      lastCheckedFields = editableFieldValues(snapshot)
       this.drawCanvas()
       return true
     } catch (error) {
@@ -254,7 +261,9 @@ Page({
   rejectTextField(field: string, message?: string) {
     const fields = { ...this.data.fields }
     if (field in fields) {
-      fields[field as FieldKey] = approvedFields[field as FieldKey]
+      const key = field as FieldKey
+      fields[key] = approvedFields[key]
+      lastCheckedFields[key] = approvedFields[key]
     }
     this.setData({ fields }, () => this.drawCanvas())
     toast(message || RISK_TEXT_MESSAGE, 'error')
@@ -319,6 +328,7 @@ Page({
   resetEditor() {
     textModerationVersion += 1
     approvedFields = { ...DEFAULT_FIELDS }
+    lastCheckedFields = editableFieldValues(approvedFields)
     const template =
       this.data.templates.find((item) => item.id === this.data.currentTemplateId) || null
     this.setData(
@@ -452,6 +462,16 @@ function toModerationPayload(fields: TicketFields): Record<string, string> {
     exclusiveName: fields.exclusiveName,
     language: fields.language,
     format: fields.format
+  }
+}
+
+function editableFieldValues(fields: TicketFields): Record<FieldKey, string> {
+  return {
+    movieTitle: fields.movieTitle,
+    cinemaName: fields.cinemaName,
+    hallSeat: fields.hallSeat,
+    startTime: fields.startTime,
+    exclusiveName: fields.exclusiveName
   }
 }
 
